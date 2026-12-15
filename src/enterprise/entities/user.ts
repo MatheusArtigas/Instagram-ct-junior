@@ -62,7 +62,7 @@ export class User {
 
   static validateEmail(value: string): Either<Error, string> {
     const email = value.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+$/.test(email)) {
+    if (email.includes('\0') || !/^[^\s@]+@[^\s@]+$/.test(email)) {
       return left(
         new Error(
           'Email must contain a local part and a domain separated by @',

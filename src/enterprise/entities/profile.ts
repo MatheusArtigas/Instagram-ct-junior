@@ -38,6 +38,13 @@ export class Profile {
     const username = fields.username.toLowerCase();
     const displayName = fields.displayName.trim();
     if (
+      displayName.includes('\0') ||
+      fields.bio?.includes('\0') ||
+      fields.avatarUrl?.includes('\0')
+    ) {
+      return left(new Error('Profile fields must not contain NUL characters'));
+    }
+    if (
       username.length < 3 ||
       username.length > 30 ||
       /[^a-z0-9_]/.test(username)

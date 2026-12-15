@@ -41,6 +41,8 @@ describe('Profile', () => {
     { displayName: '   ' },
     { displayName: 'a'.repeat(81) },
     { bio: 'a'.repeat(161) },
+    { bio: 'bio\0' },
+    { avatarUrl: 'https://example.com/\0' },
   ])('rejects invalid fields: %j', (props) => {
     expect(Profile.create({ ...validProps, ...props }).isLeft()).toBe(true);
   });

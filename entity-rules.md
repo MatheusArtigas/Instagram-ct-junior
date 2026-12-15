@@ -2,8 +2,8 @@
 
 Este documento acompanha as regras acordadas para `User` e `Profile` e os fluxos
 que dependem delas. As entidades e o caso de uso `RegisterUser` estão implementados.
-O cadastro foi verificado com dependências em memória; API, hash real e garantias
-no banco continuam pendentes.
+O cadastro foi verificado com hash Argon2id e repositório em memória e no
+PostgreSQL 17 local. A primeira migração foi aplicada pelo Prisma.
 
 ## Como acompanhar
 
@@ -39,8 +39,9 @@ no banco continuam pendentes.
 - [x] Exigir senha de 12 a 60 pontos de código Unicode, inclusive.
 - [x] Permitir espaços na senha, sem remover ou alterar caracteres silenciosamente.
 - [x] Solicitar o hash completo da senha por `PasswordHasher` antes da persistência.
-- [ ] Implementar e conectar um adaptador real de hash de senha.
-- [ ] Excluir senha e hash das respostas da API.
+- [x] Implementar o adaptador Argon2id e conectar ao cadastro via Nest,
+  verificado por `test/register-user-argon2.spec.ts`.
+- [x] Excluir senha e hash da resposta HTTP do cadastro.
 
 ## Profile — identidade pública
 
@@ -61,7 +62,7 @@ no banco continuam pendentes.
 - [x] Exigir `username` e normalizá-lo para minúsculas.
 - [x] Validar o tamanho do `username`: de 3 a 30 caracteres, inclusive.
 - [x] Aceitar somente letras de `a` a `z`, números e `_` no username normalizado.
-- [ ] Garantir a unicidade do username, considerando sua forma normalizada.
+- [x] Garantir a unicidade do username normalizado no cadastro e no banco.
 - [x] Remover espaços nas extremidades de `displayName`.
 - [x] Exigir `displayName` com 1 a 80 caracteres após a normalização.
 - [x] Permitir acentos, espaços internos e nomes públicos repetidos.
@@ -81,23 +82,27 @@ Estas regras pertencem ao fluxo de cadastro, não apenas às entidades isoladas.
   consultas, geração de hash ou persistência.
 - [x] Validar os campos antes da persistência.
 - [x] Verificar a disponibilidade de e-mail e username normalizados.
-- [ ] Criar `User` e `Profile` de forma atômica: ambos são persistidos ou nenhum é.
-  `RegisterUser` delega o par em uma única chamada ao contrato
-  `RegistrationRepository.create`; validado com implementação em memória.
-  A transação no banco real permanece pendente.
+- [x] Criar `User` e `Profile` de forma atômica: ambos são persistidos ou nenhum é.
+  Verificado no PostgreSQL com conflito concorrente de username na gravação.
 - [x] Retornar erros de negócio esperados por `Either<Error, Success>`.
 - [x] Retornar os dados necessários ao cliente sem senha ou hash.
 
 ### Garantias na persistência
 
-- [ ] Criar restrição de unicidade para e-mail no banco.
-- [ ] Criar restrição de unicidade para username no banco.
-- [ ] Criar restrição de unicidade para `Profile.userId` no banco.
-- [ ] Garantir que `Profile.userId` referencie um usuário existente.
-- [ ] Tratar conflitos de unicidade em cadastros simultâneos como erros esperados.
-  A aplicação já propaga conflitos retornados pelo contrato como `Left`; os testes
-  cobrem concorrência por e-mail e username. Falta mapear as restrições do banco.
-- [ ] Garantir a atomicidade do cadastro na implementação de persistência.
+O PostgreSQL 17 está configurado para desenvolvimento local em `compose.yaml`.
+Com o Docker Desktop em execução, defina `POSTGRES_PASSWORD` no ambiente do
+terminal e rode `docker compose up -d postgres`. O serviço publica a porta
+`5432` somente no loopback. Exporte também `DATABASE_URL` com a conexão local
+e aplique a migração com `npx prisma db migrate`. O Docker Compose usa
+`.env` local e `.env.example` documenta os valores esperados.
+
+- [x] Criar restrição de unicidade para e-mail no banco.
+- [x] Criar restrição de unicidade para username no banco.
+- [x] Criar restrição de unicidade para `Profile.userId` no banco.
+- [x] Garantir que `Profile.userId` referencie um usuário existente.
+- [x] Tratar conflitos de unicidade em cadastros simultâneos como erros esperados.
+  Colisões concorrentes de e-mail e username verificadas no PostgreSQL.
+- [x] Garantir a atomicidade do cadastro na implementação de persistência.
 
 ## Login
 
@@ -126,10 +131,12 @@ Estas regras pertencem ao fluxo de cadastro, não apenas às entidades isoladas.
   especificadas nesta etapa.
 - E-mail usa somente a validação estrutural simples aprovada, sem confirmação de
   existência da caixa postal e sem exigir ponto no domínio.
+- E-mail e campos de texto do perfil rejeitam o caractere NUL, que o PostgreSQL
+  não permite em colunas `text`.
 - A senha tem de 12 a 60 pontos de código Unicode. Não é aparada, truncada nem
   convertida para minúsculas. Não há exigência de classes de caracteres.
-- O cadastro ainda não tem controller nem providers concretos registrados no
-  `AppModule`; o caso de uso é resolvido em teste Nest com os contratos substituídos.
+- O cadastro está disponível em `POST /users`. O `AppModule` fornece ao
+  `RegisterUser` o repositório PostgreSQL e o adaptador Argon2id.
 
 ## Responsabilidades técnicas acordadas
 
@@ -150,7 +157,7 @@ disponibilidade global do username.
 - `src/enterprise/entities/user.ts` e `user.spec.ts`: identidade, e-mail obrigatório
   e normalizado, hash obrigatório, datas defensivas e reconstrução. A entidade
   recebe um hash pronto; não verifica seu algoritmo nem gera o hash. `toJSON()`
-  omite credenciais, mas a proteção das respostas HTTP ainda depende da API.
+  omite credenciais.
 - `src/enterprise/entities/profile.ts` e `profile.spec.ts`: identidade e dono,
   validação e normalização dos campos públicos, opcionais nulos, métodos de
   alteração, datas defensivas e reconstrução. Mudanças inválidas não alteram o
@@ -165,11 +172,30 @@ disponibilidade global do username.
   sem credenciais e propagação de conflitos esperados por `Either`.
 - `src/application/repositories/registration-repository.ts`: contrato de consulta
   e escrita atômica, com conflitos de e-mail e username tipados.
-- `src/application/cryptography/password-hasher.ts`: contrato de geração de hash;
-  ainda não existe adaptador criptográfico de produção.
+- `src/infra/cryptography/cryptography-module.ts`: fornece o adaptador Argon2id
+  pelo contrato `PasswordHasher`.
 - `test/repositories/in-memory-registration-repository.ts`: implementação de teste
   que verifica conflitos novamente na escrita e não grava pares incompletos.
   Os testes cobrem falha de hash, falha de armazenamento, concorrência, limites
   de senha e resolução por injeção explícita de tokens no Nest.
-- Login, autorização de alteração de perfil, endpoints HTTP, providers concretos
-  e garantias de transação/unicidade no banco permanecem pendentes.
+- `src/infra/database/contract.prisma` e `migrations/app`: migração inicial
+  `20261215T1121_create_users_and_profiles` aplicada no PostgreSQL 17 local.
+- `src/infra/database/postgres-registration-repository.ts`: consultas de
+  disponibilidade e gravação transacional. Conflitos de e-mail e username
+  detectados na escrita retornam os erros previstos após o rollback.
+- Teste no PostgreSQL: `RegisterUser` persistiu o par com vínculo correto,
+  armazenou um hash Argon2id verificável e retornou dados sem hash. Duas
+  requisições com e-mails distintos passaram pela consulta de disponibilidade
+  com o mesmo username. Uma foi confirmada e a outra retornou
+  `UsernameAlreadyInUseError`, sem deixar uma conta órfã. Um cadastro posterior
+  com o e-mail vencedor retornou `EmailAlreadyInUseError`.
+- Teste de concorrência por e-mail no PostgreSQL: duas requisições com o
+  mesmo e-mail e usernames diferentes passaram pela consulta de disponibilidade.
+  Uma gravou um usuário e seu perfil vinculado. A outra retornou
+  `EmailAlreadyInUseError` e não deixou um perfil no banco.
+- `src/infra/http/register-user-controller.ts`: teste HTTP com PostgreSQL real
+  confirmou `201` com usuário e perfil vinculados e sem credenciais,
+  `400` para campos ausentes ou inválidos e `409` para e-mail ou username
+  em uso. O teste também verificou o hash Argon2id no banco e a ausência
+  de registros adicionais nas tentativas rejeitadas.
+- Login e alteração de perfil pela API permanecem pendentes.

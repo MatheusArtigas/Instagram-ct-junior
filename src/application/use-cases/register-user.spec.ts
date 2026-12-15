@@ -160,6 +160,7 @@ describe('RegisterUser', () => {
     'na me@domain',
     'name@do main',
     'name@do\nmain',
+    'na\0me@domain',
   ])(
     'rejects malformed email %j before hashing or persistence',
     async (email) => {
@@ -217,6 +218,7 @@ describe('RegisterUser', () => {
     { username: 'a b' },
     { username: '' },
     { displayName: ' ' },
+    { displayName: 'Maria\0Júnior' },
     { displayName: 'a'.repeat(81) },
   ])(
     'does not persist either entity for invalid profile fields: %j',
