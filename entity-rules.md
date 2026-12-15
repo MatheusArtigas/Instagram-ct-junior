@@ -106,10 +106,31 @@ e aplique a migração com `npx prisma db migrate`. O Docker Compose usa
 
 ## Login
 
-- [ ] Autenticar com e-mail e senha.
-- [ ] Aplicar ao e-mail de login a mesma normalização do cadastro.
-- [ ] Verificar a senha recebida contra o hash armazenado.
-- [ ] Excluir senha e hash da resposta de autenticação.
+- [x] Autenticar com e-mail e senha em `POST /login`.
+- [x] Aplicar ao e-mail de login a mesma normalização do cadastro.
+- [x] Verificar a senha recebida contra o hash Argon2id armazenado.
+- [x] Retornar `401` com a mesma mensagem para e-mail desconhecido e senha incorreta.
+- [x] Excluir senha e hash da resposta de autenticação.
+- [x] Emitir JWT RS256 assinado com chave privada, com validade de duas horas.
+  O payload contém apenas `sub` (ID do usuário) e `exp` (expiração).
+- [x] Verificar a assinatura com a chave pública e rejeitar tokens alterados
+  ou expirados.
+- [x] Proteger rotas com o guard JWT do Nest. `GET /me` exige
+  `Authorization: Bearer <token>` e retorna o ID autenticado a partir do `sub`.
+  Token ausente, inválido ou expirado retorna `401`.
+
+Em desenvolvimento, gere um par RSA PEM em um local seguro. Por exemplo,
+com OpenSSL, em um diretório sem arquivos de chave existentes:
+
+```sh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out secret.private
+openssl pkey -in secret.private -pubout -out secret.public
+```
+
+Restrinja o acesso à chave privada ao processo do backend. Exporte
+`JWT_PRIVATE_KEY_PATH` e `JWT_PUBLIC_KEY_PATH` com os caminhos das chaves,
+conforme `.env.example`. `POST /login` retorna `{ "accessToken": "..." }`
+em caso de sucesso.
 
 ## Alteração do perfil
 
@@ -198,4 +219,12 @@ disponibilidade global do username.
   `400` para campos ausentes ou inválidos e `409` para e-mail ou username
   em uso. O teste também verificou o hash Argon2id no banco e a ausência
   de registros adicionais nas tentativas rejeitadas.
-- Login e alteração de perfil pela API permanecem pendentes.
+- `test/login.spec.ts`: teste HTTP com Argon2id e chaves RSA temporárias cobre
+  sucesso, falha genérica, claims, prazo, assinatura inválida e expiração.
+  Uma verificação adicional com PostgreSQL real confirmou cadastro, login,
+  validação pela chave pública e `401` para credenciais inválidas.
+- `src/infra/http/jwt-auth-guard.ts` e `me-controller.ts`: o teste HTTP em
+  `test/login.spec.ts` confirma `200` com o token emitido pelo login e
+  `401` sem token, com esquema incorreto, token malformado, assinatura
+  alterada ou no instante da expiração. Cadastro e login permanecem públicos.
+- A alteração de perfil pela API permanece pendente.

@@ -36,6 +36,14 @@ export class PostgresRegistrationRepository
     return user != null;
   }
 
+  async findCredentialsByEmail(email: string) {
+    return (
+      (await this.db.orm.public.User.where({ email })
+        .select('id', 'passwordHash')
+        .first()) ?? null
+    );
+  }
+
   async existsByUsername(username: string): Promise<boolean> {
     const profile = await this.db.orm.public.Profile.where({ username })
       .select('id')
