@@ -27,7 +27,8 @@ it('authenticates over HTTP and protects GET /me with the RS256 token', async ()
   vi.stubEnv('JWT_PUBLIC_KEY_PATH', publicPath);
 
   const userId = 'e709e2dd-cc35-48c9-9517-85cdca19b687';
-  const password = ' senha de teste 🔑 ';
+  // Previously registered passwords without a special character still work.
+  const password = ' senha antiga 123 ';
   const passwordHash = await new Argon2PasswordHasher().hash(password);
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(LoginRepository)

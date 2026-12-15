@@ -14,7 +14,7 @@ import { InMemoryRegistrationRepository } from '../../../test/repositories/in-me
 
 const validRequest = {
   email: '  PERSON@Example.com  ',
-  password: 'valid password 123',
+  password: 'valid password 123!',
   username: 'Maria_CT',
   displayName: '  Maria Júnior  ',
 };
@@ -97,25 +97,22 @@ describe('RegisterUser', () => {
     expect(JSON.stringify(result.value)).not.toContain(validRequest.password);
   });
 
-  it.each([12, 60])(
-    'accepts password boundary %i unchanged',
-    async (length) => {
-      const { sut, hash } = setup();
-      const password = ' ' + 'á'.repeat(length - 2) + ' ';
-      expect((await sut.execute({ ...validRequest, password })).isRight()).toBe(
-        true,
-      );
-      expect(hash).toHaveBeenCalledExactlyOnceWith(password);
-    },
-  );
+  it.each([6, 60])('accepts password boundary %i unchanged', async (length) => {
+    const { sut, hash } = setup();
+    const password = ' ' + 'á'.repeat(length - 3) + '! ';
+    expect((await sut.execute({ ...validRequest, password })).isRight()).toBe(
+      true,
+    );
+    expect(hash).toHaveBeenCalledExactlyOnceWith(password);
+  });
 
-  it.each([0, 11, 61])(
+  it.each([0, 5, 61])(
     'rejects password length %i before hashing or persistence',
     async (length) => {
       const { sut, hash, repository } = setup();
       const result = await sut.execute({
         ...validRequest,
-        password: 'a'.repeat(length),
+        password: length === 0 ? '' : 'a'.repeat(length - 1) + '!',
       });
       expect(result.isLeft()).toBe(true);
       expect(result.value).toBeInstanceOf(InvalidPasswordError);
@@ -125,7 +122,19 @@ describe('RegisterUser', () => {
     },
   );
 
-  it.each([12, 60])(
+  it.each(['abc123', ' abc123 ', 'senhaÁ1'])(
+    'rejects a password without punctuation or symbols: %j',
+    async (password) => {
+      const { sut, hash, repository } = setup();
+      const result = await sut.execute({ ...validRequest, password });
+      expect(result.value).toBeInstanceOf(InvalidPasswordError);
+      expect(hash).not.toHaveBeenCalled();
+      expect(repository.users).toHaveLength(0);
+      expect(repository.profiles).toHaveLength(0);
+    },
+  );
+
+  it.each([6, 60])(
     'accepts Unicode password boundary %i by code points',
     async (length) => {
       const { sut, hash } = setup();
@@ -137,7 +146,7 @@ describe('RegisterUser', () => {
     },
   );
 
-  it.each([11, 61])(
+  it.each([5, 61])(
     'rejects Unicode password length %i by code points',
     async (length) => {
       const { sut, hash } = setup();

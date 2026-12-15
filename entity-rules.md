@@ -36,7 +36,9 @@ PostgreSQL 17 local. A primeira migração foi aplicada pelo Prisma.
 
 `password` é um dado de entrada, não um campo persistido de `User`.
 
-- [x] Exigir senha de 12 a 60 pontos de código Unicode, inclusive.
+- [x] Exigir senha de 6 a 60 pontos de código Unicode, inclusive.
+- [x] Exigir pelo menos um caractere especial, definido como pontuação ou
+  símbolo Unicode (por exemplo `!`, `@`, `$` ou um emoji).
 - [x] Permitir espaços na senha, sem remover ou alterar caracteres silenciosamente.
 - [x] Solicitar o hash completo da senha por `PasswordHasher` antes da persistência.
 - [x] Implementar o adaptador Argon2id e conectar ao cadastro via Nest,
@@ -154,8 +156,10 @@ em caso de sucesso.
   existência da caixa postal e sem exigir ponto no domínio.
 - E-mail e campos de texto do perfil rejeitam o caractere NUL, que o PostgreSQL
   não permite em colunas `text`.
-- A senha tem de 12 a 60 pontos de código Unicode. Não é aparada, truncada nem
-  convertida para minúsculas. Não há exigência de classes de caracteres.
+- No cadastro, a senha tem de 6 a 60 pontos de código Unicode e inclui pelo
+  menos uma pontuação ou um símbolo. Espaços são preservados, mas não contam
+  como caractere especial. O login verifica o hash já cadastrado sem reaplicar
+  a política de cadastro.
 - O cadastro está disponível em `POST /users`. O `AppModule` fornece ao
   `RegisterUser` o repositório PostgreSQL e o adaptador Argon2id.
 
@@ -188,7 +192,8 @@ disponibilidade global do username.
 - `User.updatedAt` é inicializado e reconstruído. Sua atualização permanece
   pendente porque ainda não existem operações de alteração de conta.
 - `src/application/use-cases/register-user.ts` e `register-user.spec.ts`: cadastro
-  aberto, senha de 12 a 60 pontos de código, verificação de disponibilidade
+  aberto, senha de 6 a 60 pontos de código com pelo menos um caractere especial,
+  verificação de disponibilidade
   normalizada, criação do par, solicitação de hash sem alterar a senha, retorno
   sem credenciais e propagação de conflitos esperados por `Either`.
 - `src/application/repositories/registration-repository.ts`: contrato de consulta

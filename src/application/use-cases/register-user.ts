@@ -61,7 +61,11 @@ export class RegisterUser {
       return left(new InvalidRegistrationDataError());
     }
     const passwordLength = Array.from(password).length;
-    if (passwordLength < 12 || passwordLength > 60) {
+    if (
+      passwordLength < 6 ||
+      passwordLength > 60 ||
+      !/[\p{P}\p{S}]/u.test(password)
+    ) {
       return left(new InvalidPasswordError());
     }
 

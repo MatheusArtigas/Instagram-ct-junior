@@ -18,7 +18,9 @@ export class InvalidPasswordError extends Error {
   override readonly name = 'InvalidPasswordError' as const;
 
   constructor() {
-    super('Password must contain 12 to 60 characters');
+    super(
+      'Password must contain 6 to 60 characters and at least one special character',
+    );
   }
 }
 
