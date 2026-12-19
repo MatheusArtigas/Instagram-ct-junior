@@ -160,7 +160,9 @@ em caso de sucesso.
   menos uma pontuação ou um símbolo. Espaços são preservados, mas não contam
   como caractere especial. O login verifica o hash já cadastrado sem reaplicar
   a política de cadastro.
-- O cadastro está disponível em `POST /users`. O `AppModule` fornece ao
+- O cadastro do PDF está disponível em `POST /user`. Se o cliente omitir
+  `displayName`, essa rota usa o username recebido como nome público.
+  `POST /users` continua exigindo `displayName`. O `AppModule` fornece ao
   `RegisterUser` o repositório PostgreSQL e o adaptador Argon2id.
 
 ## Responsabilidades técnicas acordadas

@@ -15,13 +15,27 @@ import {
   type RegisterUserRequest,
 } from '../../application/use-cases/register-user.js';
 
-@Controller('users')
+@Controller()
 export class RegisterUserController {
   constructor(
     @Inject(RegisterUser) private readonly registerUser: RegisterUser,
   ) {}
 
-  @Post()
+  @Post('user')
+  async register(
+    @Body()
+    body: Omit<RegisterUserRequest, 'displayName'> & {
+      displayName?: string;
+    },
+  ) {
+    return this.handle({
+      ...body,
+      displayName:
+        body?.displayName === undefined ? body?.username : body.displayName,
+    });
+  }
+
+  @Post('users')
   async handle(@Body() body: RegisterUserRequest) {
     const result = await this.registerUser.execute(body);
     if (result.isRight()) return result.value;
