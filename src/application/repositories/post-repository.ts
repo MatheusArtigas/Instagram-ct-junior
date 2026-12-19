@@ -1,0 +1,18 @@
+import type { PostSnapshot } from '../../enterprise/entities/post.js';
+
+export interface PostPage {
+  offset: number;
+  limit: number;
+}
+
+export abstract class PostRepository {
+  abstract create(post: PostSnapshot): Promise<void>;
+  abstract findById(id: string): Promise<PostSnapshot | null>;
+  abstract list(userId?: string, page?: PostPage): Promise<PostSnapshot[]>;
+  abstract updateDescription(
+    id: string,
+    userId: string,
+    description: string | null,
+  ): Promise<boolean>;
+  abstract delete(id: string, userId: string): Promise<boolean>;
+}

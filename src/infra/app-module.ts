@@ -9,15 +9,44 @@ import { RegisterUserController } from './http/register-user-controller.js';
 import { LoginController } from './http/login-controller.js';
 import { JwtAuthGuard } from './http/jwt-auth-guard.js';
 import { MeController } from './http/me-controller.js';
+import { PostRepository } from '../application/repositories/post-repository.js';
+import { ProfileAvatarRepository } from '../application/repositories/profile-avatar-repository.js';
+import { ImageStorage } from '../application/storage/image-storage.js';
+import { StoreImage } from '../application/storage/store-image.js';
+import { CreatePost } from '../application/use-cases/create-post.js';
+import { DeletePost } from '../application/use-cases/delete-post.js';
+import { EditPost } from '../application/use-cases/edit-post.js';
+import { ListPosts } from '../application/use-cases/list-posts.js';
+import { UpdateProfileAvatar } from '../application/use-cases/update-profile-avatar.js';
+import { PostgresSocialRepository } from './database/postgres-social-repository.js';
+import { PostController } from './http/post-controller.js';
+import { UpdateProfileController } from './http/update-profile-controller.js';
+import { UnavailableImageStorage } from './storage/unavailable-image-storage.js';
 
 @Module({
   imports: [CryptographyModule],
-  controllers: [RegisterUserController, LoginController, MeController],
+  controllers: [
+    RegisterUserController,
+    LoginController,
+    MeController,
+    PostController,
+    UpdateProfileController,
+  ],
   providers: [
     RegisterUser,
     Login,
     JwtAuthGuard,
     PostgresRegistrationRepository,
+    PostgresSocialRepository,
+    { provide: PostRepository, useExisting: PostgresSocialRepository },
+    { provide: ProfileAvatarRepository, useExisting: PostgresSocialRepository },
+    { provide: ImageStorage, useClass: UnavailableImageStorage },
+    StoreImage,
+    CreatePost,
+    DeletePost,
+    EditPost,
+    ListPosts,
+    UpdateProfileAvatar,
     { provide: LoginRepository, useExisting: PostgresRegistrationRepository },
     {
       provide: RegistrationRepository,

@@ -145,6 +145,30 @@ em caso de sucesso.
 - [x] Preservar `id`, `userId` e `createdAt` nas alterações.
 - [x] Atualizar `updatedAt` quando os dados do perfil mudarem.
 
+### Avatar e publicações
+
+- `PATCH /user` recebe `multipart/form-data` com o campo `image`. Usa o
+  usuário autenticado, substitui a chave do avatar e remove a imagem anterior
+  após a gravação da nova chave. Responde `204`.
+- `Post` guarda ID, ID do autor, data de criação, descrição opcional e chave
+  da imagem. O backend gera o ID e a data e usa o ID autenticado como autor.
+- `POST /post` recebe `multipart/form-data` com `image` e, opcionalmente,
+  `description`. Os uploads aceitam PNG, JPEG e WebP até 5 MiB.
+- `PATCH /post/:id` recebe `{ "description": string | null }` e retorna
+  `204`. `DELETE /post/:id` remove também a imagem e retorna `200` com
+  corpo vazio. Ambos retornam `403` para outro autor e `404` para ID ausente.
+- `GET /posts` lista todos os posts e `GET /my-posts` limita ao autor
+  autenticado. Ordenam por data decrescente e, em caso de empate, por ID
+  decrescente. Aceitam `limit` e `offset` opcionais. A resposta usa
+  `imageUrl`, resolvida pelo adaptador de imagens.
+- As seis rotas acima exigem JWT. `GET /me` é uma rota extra.
+- Os testes HTTP usam armazenamento em memória. Sem o adaptador R2, operações
+  que precisam efetivamente acessar imagens retornam `503`.
+- A exclusão grava a remoção do post antes de apagar seu arquivo. A troca de
+  avatar grava a nova chave antes de apagar a anterior. Se a segunda operação
+  falhar, o arquivo antigo pode ficar órfão. Uma fila persistente de limpeza
+  e o tratamento de retomada dessas falhas ficam para a integração com R2.
+
 ## Limites desta definição
 
 - Alteração de e-mail, troca de senha e recuperação de acesso ficam para casos de
@@ -234,4 +258,5 @@ disponibilidade global do username.
   `test/login.spec.ts` confirma `200` com o token emitido pelo login e
   `401` sem token, com esquema incorreto, token malformado, assinatura
   alterada ou no instante da expiração. Cadastro e login permanecem públicos.
-- A alteração de perfil pela API permanece pendente.
+- `test/social-routes.spec.ts` verifica as rotas de avatar, publicações e feed
+  via HTTP com repositórios e armazenamento em memória.
