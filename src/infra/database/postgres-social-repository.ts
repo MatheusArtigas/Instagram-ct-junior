@@ -6,13 +6,21 @@ import type {
   PostRepository,
 } from '../../application/repositories/post-repository.js';
 import type { ProfileAvatarRepository } from '../../application/repositories/profile-avatar-repository.js';
+import type {
+  ProfileChanges,
+  ProfileRepository,
+} from '../../application/repositories/profile-repository.js';
 import type { PostSnapshot } from '../../enterprise/entities/post.js';
 import type { Contract } from './contract.d.js';
 import contractJson from './contract.json' with { type: 'json' };
 
 @Injectable()
 export class PostgresSocialRepository
-  implements PostRepository, ProfileAvatarRepository, OnModuleDestroy
+  implements
+    PostRepository,
+    ProfileAvatarRepository,
+    ProfileRepository,
+    OnModuleDestroy
 {
   private readonly db = postgres({
     contract: contractFromJson<Contract>(contractJson),
@@ -90,5 +98,70 @@ export class PostgresSocialRepository
       );
       return profile.replacement as { previousKey: string | null };
     });
+  }
+
+  async findByUserId(userId: string) {
+    return (
+      (await this.db.orm.public.Profile.where({ userId })
+        .select(
+          'id',
+          'userId',
+          'username',
+          'displayName',
+          'bio',
+          'avatarUrl',
+          'createdAt',
+          'updatedAt',
+        )
+        .first()) ?? null
+    );
+  }
+
+  async usernameTakenByAnotherUser(username: string, userId: string) {
+    const profile = await this.db.orm.public.Profile.where({ username })
+      .select('userId')
+      .first();
+    return profile != null && profile.userId !== userId;
+  }
+
+  async update(userId: string, changes: ProfileChanges) {
+    try {
+      const result = await this.db.execute(
+        this.db.raw.sql`
+          UPDATE public.profiles AS p
+          SET username = coalesce(fields->>'username', p.username),
+              display_name = coalesce(fields->>'displayName', p.display_name),
+              bio = CASE WHEN fields ? 'bio' THEN fields->>'bio' ELSE p.bio END,
+              updated_at = CASE WHEN
+                p.username IS DISTINCT FROM coalesce(fields->>'username', p.username) OR
+                p.display_name IS DISTINCT FROM coalesce(fields->>'displayName', p.display_name) OR
+                p.bio IS DISTINCT FROM (CASE WHEN fields ? 'bio' THEN fields->>'bio' ELSE p.bio END)
+                THEN greatest(clock_timestamp(), p.updated_at + interval '1 millisecond')
+                ELSE p.updated_at END
+          FROM (SELECT ${JSON.stringify(changes)}::jsonb AS fields) AS input
+          WHERE p.user_id = ${userId}::uuid
+        `
+          .affectedCount()
+          .build(),
+      );
+      return result.affectedRows === 1
+        ? ('updated' as const)
+        : ('not-found' as const);
+    } catch (error) {
+      let detail = error;
+      while (detail instanceof Error) {
+        if (
+          'sqlState' in detail &&
+          detail.sqlState === '23505' &&
+          'constraint' in detail &&
+          detail.constraint === 'profiles_username_key'
+        ) {
+          return 'username-conflict' as const;
+        }
+        if (detail.cause === detail) break;
+        detail = detail.cause;
+      }
+      throw error;
+    }
   }
 }

@@ -72,6 +72,32 @@ export class User {
     return right(email);
   }
 
+  changeEmail(value: string): Either<Error, void> {
+    const email = User.validateEmail(value);
+    if (email.isLeft()) return left(email.value);
+    if (email.value !== this.email) {
+      this.#state.email = email.value;
+      this.touch();
+    }
+    return right(undefined);
+  }
+
+  changePasswordHash(passwordHash: string): Either<Error, void> {
+    if (!passwordHash.trim())
+      return left(new Error('Password hash is required'));
+    if (passwordHash !== this.passwordHash) {
+      this.#state.passwordHash = passwordHash;
+      this.touch();
+    }
+    return right(undefined);
+  }
+
+  private touch(): void {
+    this.#state.updatedAt = new Date(
+      Math.max(Date.now(), this.#state.updatedAt.getTime() + 1),
+    );
+  }
+
   get id(): string {
     return this.#state.id;
   }

@@ -30,7 +30,7 @@ PostgreSQL 17 local. A primeira migração foi aplicada pelo Prisma.
 - [x] Consultar a disponibilidade do e-mail normalizado no fluxo de cadastro.
 - [x] Armazenar somente `passwordHash`, sem senha em texto puro no estado da entidade.
 - [x] Gerar `createdAt` e preservar seu valor nas alterações.
-- [ ] Gerar `updatedAt` na criação e atualizá-lo quando os dados da conta mudarem.
+- [x] Gerar `updatedAt` na criação e avançá-lo quando o e-mail normalizado ou o hash mudar na entidade.
 
 ### Senha recebida no cadastro
 
@@ -136,14 +136,22 @@ em caso de sucesso.
 
 ## Alteração do perfil
 
-- [ ] Permitir que somente o dono altere o perfil.
-- [ ] Permitir alterações de `username`, `displayName`, `bio` e avatar.
+- [x] Permitir que somente o dono altere o perfil.
+- [x] Permitir alterações de `username`, `displayName` e `bio`.
+- [ ] Permitir substituir o avatar com armazenamento R2 configurado.
 - [x] Reaplicar as validações dos campos na alteração.
-- [ ] Verificar a disponibilidade de um novo username desconsiderando o próprio perfil.
+- [x] Verificar a disponibilidade de um novo username desconsiderando o próprio perfil.
 - [x] Permitir manter o username atual, inclusive após normalização.
-- [ ] Proteger a unicidade do username em alterações simultâneas.
+- [x] Proteger a unicidade do username em alterações simultâneas com a restrição
+  do banco e traduzir a violação para `409`.
 - [x] Preservar `id`, `userId` e `createdAt` nas alterações.
 - [x] Atualizar `updatedAt` quando os dados do perfil mudarem.
+
+`PATCH /user` com `Content-Type: application/json` recebe um ou mais campos
+entre `username`, `displayName` e `bio`. Campos omitidos são preservados.
+Envie `"bio": null` para limpar a bio. A rota identifica o dono pelo JWT e
+retorna `204` em caso de sucesso, `400` para dados inválidos, `401` sem
+autenticação válida, `404` se o perfil não existir e `409` por username em uso.
 
 ### Avatar e publicações
 
@@ -201,10 +209,6 @@ em caso de sucesso.
 
 ## Evidências de implementação
 
-As marcações de alteração de perfil acima cobrem somente o comportamento local
-da entidade. Não representam um endpoint pronto nem garantem autorização ou
-disponibilidade global do username.
-
 - `src/enterprise/entities/user.ts` e `user.spec.ts`: identidade, e-mail obrigatório
   e normalizado, hash obrigatório, datas defensivas e reconstrução. A entidade
   recebe um hash pronto; não verifica seu algoritmo nem gera o hash. `toJSON()`
@@ -215,8 +219,9 @@ disponibilidade global do username.
   estado; operações sem mudança efetiva preservam `updatedAt`.
   Os limites de nome e bio contam pontos de código Unicode, sem contar um emoji
   simples como duas unidades UTF-16; sequências compostas podem ocupar mais de um ponto.
-- `User.updatedAt` é inicializado e reconstruído. Sua atualização permanece
-  pendente porque ainda não existem operações de alteração de conta.
+- `User.updatedAt` é inicializado e reconstruído e avança quando `changeEmail`
+  ou `changePasswordHash` altera o estado da conta. A atualização foi
+  verificada no teste de domínio. Os fluxos de conta permanecem fora do escopo.
 - `src/application/use-cases/register-user.ts` e `register-user.spec.ts`: cadastro
   aberto, senha de 6 a 60 pontos de código com pelo menos um caractere especial,
   verificação de disponibilidade
@@ -260,3 +265,8 @@ disponibilidade global do username.
   alterada ou no instante da expiração. Cadastro e login permanecem públicos.
 - `test/social-routes.spec.ts` verifica as rotas de avatar, publicações e feed
   via HTTP com repositórios e armazenamento em memória.
+- `test/update-profile.spec.ts` verifica a edição autenticada por JSON, a
+  validação, a normalização e os conflitos HTTP na consulta e na gravação.
+  Um teste local do adaptador Prisma com PostgreSQL embarcado (PGlite) confirmou
+  a restrição de unicidade, o mapeamento do conflito e a preservação dos dados
+  em uma atualização sem mudança efetiva.

@@ -97,4 +97,24 @@ describe('User', () => {
     expect(serialized).not.toContain('passwordHash');
     expect(serialized).not.toContain('hashed-secret');
   });
+
+  it('advances updatedAt only when account data changes', () => {
+    const user = createUser();
+    const createdAt = user.createdAt;
+    const original = user.updatedAt;
+    expect(user.changeEmail(' PERSON@EXAMPLE.COM ').isRight()).toBe(true);
+    expect(user.changeEmail('invalid').isLeft()).toBe(true);
+    expect(user.changePasswordHash(' ').isLeft()).toBe(true);
+    expect(user.changePasswordHash('hashed-secret').isRight()).toBe(true);
+    expect(user.updatedAt).toEqual(original);
+
+    expect(user.changeEmail(' NEW@EXAMPLE.COM ').isRight()).toBe(true);
+    expect(user.email).toBe('new@example.com');
+    expect(user.updatedAt.getTime()).toBeGreaterThan(original.getTime());
+    const afterEmail = user.updatedAt;
+    expect(user.changePasswordHash('replacement-hash').isRight()).toBe(true);
+    expect(user.passwordHash).toBe('replacement-hash');
+    expect(user.updatedAt.getTime()).toBeGreaterThan(afterEmail.getTime());
+    expect(user.createdAt).toEqual(createdAt);
+  });
 });

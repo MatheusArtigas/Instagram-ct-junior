@@ -44,6 +44,14 @@ export class Profile {
     ) {
       return left(new Error('Profile fields must not contain NUL characters'));
     }
+    const unpairedSurrogate = /[\uD800-\uDFFF]/u;
+    if (
+      unpairedSurrogate.test(displayName) ||
+      (fields.bio !== null && unpairedSurrogate.test(fields.bio)) ||
+      (fields.avatarUrl !== null && unpairedSurrogate.test(fields.avatarUrl))
+    ) {
+      return left(new Error('Profile fields must contain valid Unicode'));
+    }
     if (
       username.length < 3 ||
       username.length > 30 ||
