@@ -28,16 +28,11 @@ export class RegisterUserController {
       displayName?: string;
     },
   ) {
-    return this.handle({
+    const result = await this.registerUser.execute({
       ...body,
       displayName:
         body?.displayName === undefined ? body?.username : body.displayName,
     });
-  }
-
-  @Post('users')
-  async handle(@Body() body: RegisterUserRequest) {
-    const result = await this.registerUser.execute(body);
     if (result.isRight()) return result.value;
 
     const error = result.value;

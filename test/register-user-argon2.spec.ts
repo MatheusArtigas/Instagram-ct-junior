@@ -76,9 +76,18 @@ it('serves the required public POST /user registration endpoint', async () => {
     expect((await post('/user', { ...input, password: 'weak' })).status).toBe(
       400,
     );
-    expect(
-      (await post('/users', { ...input, displayName: 'Person' })).status,
-    ).toBe(409);
+    const customProfile = {
+      ...input,
+      email: 'another@example.com',
+      username: 'another',
+      displayName: 'Another Person',
+    };
+    expect((await post('/users', customProfile)).status).toBe(404);
+    const createdWithName = await post('/user', customProfile);
+    expect(createdWithName.status).toBe(201);
+    expect((await createdWithName.json()).profile.displayName).toBe(
+      'Another Person',
+    );
   } finally {
     await app.close();
   }
