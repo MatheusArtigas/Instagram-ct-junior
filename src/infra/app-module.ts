@@ -11,6 +11,7 @@ import { JwtAuthGuard } from './http/jwt-auth-guard.js';
 import { MeController } from './http/me-controller.js';
 import { PostRepository } from '../application/repositories/post-repository.js';
 import { ProfileAvatarRepository } from '../application/repositories/profile-avatar-repository.js';
+import { ProfileDiscoveryRepository } from '../application/repositories/profile-discovery-repository.js';
 import { ProfileRepository } from '../application/repositories/profile-repository.js';
 import { ImageStorage } from '../application/storage/image-storage.js';
 import { StoreImage } from '../application/storage/store-image.js';
@@ -20,8 +21,10 @@ import { EditPost } from '../application/use-cases/edit-post.js';
 import { ListPosts } from '../application/use-cases/list-posts.js';
 import { UpdateProfileAvatar } from '../application/use-cases/update-profile-avatar.js';
 import { UpdateProfile } from '../application/use-cases/update-profile.js';
+import { SearchProfiles } from '../application/use-cases/search-profiles.js';
 import { PostgresSocialRepository } from './database/postgres-social-repository.js';
 import { PostController } from './http/post-controller.js';
+import { ProfileDiscoveryController } from './http/profile-discovery-controller.js';
 import { UpdateProfileController } from './http/update-profile-controller.js';
 import { UnavailableImageStorage } from './storage/unavailable-image-storage.js';
 
@@ -33,6 +36,7 @@ import { UnavailableImageStorage } from './storage/unavailable-image-storage.js'
     MeController,
     PostController,
     UpdateProfileController,
+    ProfileDiscoveryController,
   ],
   providers: [
     RegisterUser,
@@ -42,6 +46,10 @@ import { UnavailableImageStorage } from './storage/unavailable-image-storage.js'
     PostgresSocialRepository,
     { provide: PostRepository, useExisting: PostgresSocialRepository },
     { provide: ProfileAvatarRepository, useExisting: PostgresSocialRepository },
+    {
+      provide: ProfileDiscoveryRepository,
+      useExisting: PostgresSocialRepository,
+    },
     { provide: ProfileRepository, useExisting: PostgresSocialRepository },
     { provide: ImageStorage, useClass: UnavailableImageStorage },
     StoreImage,
@@ -51,6 +59,7 @@ import { UnavailableImageStorage } from './storage/unavailable-image-storage.js'
     ListPosts,
     UpdateProfileAvatar,
     UpdateProfile,
+    SearchProfiles,
     { provide: LoginRepository, useExisting: PostgresRegistrationRepository },
     {
       provide: RegistrationRepository,

@@ -6,6 +6,7 @@ import type {
   PostRepository,
 } from '../../application/repositories/post-repository.js';
 import type { ProfileAvatarRepository } from '../../application/repositories/profile-avatar-repository.js';
+import type { ProfileDiscoveryRepository } from '../../application/repositories/profile-discovery-repository.js';
 import type {
   ProfileChanges,
   ProfileRepository,
@@ -19,6 +20,7 @@ export class PostgresSocialRepository
   implements
     PostRepository,
     ProfileAvatarRepository,
+    ProfileDiscoveryRepository,
     ProfileRepository,
     OnModuleDestroy
 {
@@ -115,6 +117,29 @@ export class PostgresSocialRepository
         )
         .first()) ?? null
     );
+  }
+
+  async findByUsername(username: string) {
+    return (
+      (await this.db.orm.public.Profile.where({ username })
+        .select('userId', 'username', 'displayName', 'bio', 'avatarUrl')
+        .first()) ?? null
+    );
+  }
+
+  async searchByName(name: string, limit: number, offset: number) {
+    const escaped = name.replace(/[\\%_]/g, '\\$&');
+    return await this.db.orm.public.Profile.where((profile) =>
+      profile.displayName.ilike('%' + escaped + '%'),
+    )
+      .select('userId', 'username', 'displayName', 'bio', 'avatarUrl')
+      .orderBy([
+        (profile) => profile.displayName.asc(),
+        (profile) => profile.username.asc(),
+      ])
+      .offset(offset)
+      .limit(limit)
+      .all();
   }
 
   async usernameTakenByAnotherUser(username: string, userId: string) {

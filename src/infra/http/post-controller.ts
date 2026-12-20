@@ -30,26 +30,7 @@ import type { PostSnapshot } from '../../enterprise/entities/post.js';
 import { type AuthenticatedRequest, JwtAuthGuard } from './jwt-auth-guard.js';
 import { throwSocialError, withImageStorage } from './social-http-errors.js';
 
-function parsePage(limit: unknown, offset: unknown): PostPage | undefined {
-  if (limit === undefined && offset === undefined) return undefined;
-  const size = limit === undefined ? 20 : parsePageNumber(limit);
-  const start = offset === undefined ? 0 : parsePageNumber(offset);
-  if (size < 1 || size > 100 || start > 2_147_483_647) {
-    throw new BadRequestException(
-      'Limit must be 1 to 100 and offset must be 0 to 2147483647',
-    );
-  }
-  return { limit: size, offset: start };
-}
-
-function parsePageNumber(value: unknown): number {
-  if (typeof value !== 'string' || !/^\d+$/.test(value)) {
-    throw new BadRequestException(
-      'Limit and offset must be non-negative integers',
-    );
-  }
-  return Number(value);
-}
+import { parsePage } from './pagination.js';
 
 @Controller()
 @UseGuards(JwtAuthGuard)
@@ -114,8 +95,12 @@ export class PostController {
   }
 
   @Get('posts')
-  async list(@Query('limit') limit: unknown, @Query('offset') offset: unknown) {
-    return this.listFor(undefined, parsePage(limit, offset));
+  async list(
+    @Query('limit') limit: unknown,
+    @Query('offset') offset: unknown,
+    @Query('authorId', new ParseUUIDPipe({ optional: true })) authorId?: string,
+  ) {
+    return this.listFor(authorId, parsePage(limit, offset));
   }
 
   @Get('my-posts')

@@ -169,7 +169,15 @@ autenticação válida, `404` se o perfil não existir e `409` por username em u
   autenticado. Ordenam por data decrescente e, em caso de empate, por ID
   decrescente. Aceitam `limit` e `offset` opcionais. A resposta usa
   `imageUrl`, resolvida pelo adaptador de imagens.
-- As seis rotas acima exigem JWT. `GET /me` é uma rota extra.
+- As seis rotas acima exigem JWT. `GET /posts?authorId=<uuid>` filtra pelo
+  autor antes da paginação. `GET /my-posts` usa somente o ID autenticado.
+- `GET /me` e `GET /profiles` são as rotas extras e exigem JWT.
+- `GET /profiles?search=ana` procura um trecho do nome público sem distinção
+  entre maiúsculas e minúsculas. A busca ordena por nome público e username.
+  `GET /profiles?username=ana_silva` compara o username completo após normalização.
+  Envie somente um dos parâmetros. Ambas devolvem uma lista com `userId`,
+  `username`, `displayName`, `bio` e `avatarUrl`, com lista vazia quando não
+  houver resultado. A paginação usa `limit` e `offset`, com padrão 20 e 0.
 - Os testes HTTP usam armazenamento em memória. Sem o adaptador R2, operações
   que precisam efetivamente acessar imagens retornam `503`.
 - A exclusão grava a remoção do post antes de apagar seu arquivo. A troca de

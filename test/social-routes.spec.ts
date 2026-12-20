@@ -191,6 +191,33 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
       second.id,
       first.id,
     ]);
+    const authorFeed = await request(
+      'GET',
+      '/posts?authorId=' + other,
+      'owner',
+    );
+    expect(authorFeed.status).toBe(200);
+    expect(
+      (await authorFeed.json()).map((post: PostSnapshot) => post.id),
+    ).toEqual([second.id]);
+    const authorPage = await request(
+      'GET',
+      '/posts?authorId=' + other + '&limit=1&offset=1',
+      'owner',
+    );
+    expect(await authorPage.json()).toEqual([]);
+    expect(
+      (await request('GET', '/posts?authorId=invalid', 'owner')).status,
+    ).toBe(400);
+    expect((await request('GET', '/posts?authorId=' + other)).status).toBe(401);
+    const ownWithAuthor = await request(
+      'GET',
+      '/my-posts?authorId=' + other,
+      'owner',
+    );
+    expect(
+      (await ownWithAuthor.json()).map((post: PostSnapshot) => post.id),
+    ).toEqual([first.id]);
     const ownFeed = await request('GET', '/my-posts', 'owner');
     expect(ownFeed.status).toBe(200);
     expect((await ownFeed.json()).map((post: PostSnapshot) => post.id)).toEqual(
