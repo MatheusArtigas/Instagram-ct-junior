@@ -229,15 +229,28 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
     ]);
     const ownPage = await request('GET', '/my-posts?limit=1&offset=1', 'owner');
     expect(await ownPage.json()).toEqual([]);
-    expect((await request('GET', '/posts?limit=101', 'owner')).status).toBe(
-      400,
-    );
+    for (const query of [
+      'limit=101',
+      'limit=',
+      'limit=1&limit=2',
+      'limit=1e1',
+      'offset=-1',
+      'offset=2147483648',
+    ]) {
+      expect((await request('GET', '/posts?' + query, 'owner')).status).toBe(
+        400,
+      );
+    }
 
     const postPath = '/post/' + first.id;
     expect(
       (await request('PATCH', postPath, 'other', { description: 'No' })).status,
     ).toBe(403);
     expect((await request('DELETE', postPath, 'other')).status).toBe(403);
+    expect((await request('PATCH', postPath, 'owner', {})).status).toBe(400);
+    expect(
+      (await request('PATCH', postPath, 'other', { description: 1 })).status,
+    ).toBe(403);
     expect(
       (await request('PATCH', postPath, 'owner', { description: 1 })).status,
     ).toBe(400);

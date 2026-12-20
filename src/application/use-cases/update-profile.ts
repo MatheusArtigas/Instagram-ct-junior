@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
 import { type Either, left, right } from '../../core/either.js';
 import { Profile } from '../../enterprise/entities/profile.js';
 import { ProfileNotFoundError } from '../errors/post-errors.js';
@@ -8,6 +9,18 @@ import {
   type ProfileChanges,
 } from '../repositories/profile-repository.js';
 
+const updateProfileSchema = z
+  .strictObject({
+    username: z.string().optional(),
+    displayName: z.string().optional(),
+    bio: z.string().nullable().optional(),
+  })
+  .refine(
+    ({ username, displayName, bio }) =>
+      username !== undefined || displayName !== undefined || bio !== undefined,
+    { message: 'Send at least one of username, displayName or bio' },
+  );
+
 @Injectable()
 export class UpdateProfile {
   constructor(
@@ -15,30 +28,10 @@ export class UpdateProfile {
   ) {}
 
   async execute(userId: string, body: unknown): Promise<Either<Error, void>> {
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return left(new Error('Send a profile object'));
-    }
-    const keys = Object.keys(body);
-    if (
-      keys.length === 0 ||
-      keys.some((key) => !['username', 'displayName', 'bio'].includes(key))
-    ) {
-      return left(
-        new Error('Send at least one of username, displayName or bio'),
-      );
-    }
-    const { username, displayName, bio } = body as Record<string, unknown>;
-    if (
-      ('username' in body && typeof username !== 'string') ||
-      ('displayName' in body && typeof displayName !== 'string') ||
-      ('bio' in body && bio !== null && typeof bio !== 'string')
-    ) {
-      return left(
-        new Error(
-          'Username and display name must be strings, and bio must be a string or null',
-        ),
-      );
-    }
+    const parsed = updateProfileSchema.safeParse(body);
+    if (!parsed.success)
+      return left(new Error(parsed.error.issues[0]?.message));
+    const { username, displayName, bio } = parsed.data;
 
     const snapshot = await this.profiles.findByUserId(userId);
     if (!snapshot) return left(new ProfileNotFoundError());
@@ -46,17 +39,17 @@ export class UpdateProfile {
     if (restored.isLeft()) throw restored.value;
     const profile = restored.value;
     const changes: ProfileChanges = {};
-    if (typeof username === 'string') {
+    if (username !== undefined) {
       const result = profile.changeUsername(username);
       if (result.isLeft()) return left(result.value);
       changes.username = profile.username;
     }
-    if (typeof displayName === 'string') {
+    if (displayName !== undefined) {
       const result = profile.rename(displayName);
       if (result.isLeft()) return left(result.value);
       changes.displayName = profile.displayName;
     }
-    if (typeof bio === 'string' || bio === null) {
+    if (bio !== undefined) {
       const result = profile.updateBio(bio);
       if (result.isLeft()) return left(result.value);
       changes.bio = profile.bio;

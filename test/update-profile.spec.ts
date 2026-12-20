@@ -89,6 +89,8 @@ it('edits only the authenticated profile and returns 409 for a username taken at
       (await patch('owner', { username: 'new_name', displayName: '' })).status,
     ).toBe(400);
     expect((await patch('owner', { bio: '\ud800' })).status).toBe(400);
+    expect((await patch('owner', {})).status).toBe(400);
+    expect((await patch('owner', { bio: true })).status).toBe(400);
     expect(profiles.get(userId)?.username).toBe('owner');
 
     const updated = await patch('owner', {

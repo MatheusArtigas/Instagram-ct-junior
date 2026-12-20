@@ -1,9 +1,30 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
 import { type Either, left, right } from '../../core/either.js';
 import {
   ProfileDiscoveryRepository,
   type PublicProfile,
 } from '../repositories/profile-discovery-repository.js';
+
+const usernameMessage =
+  'Username must contain 3 to 30 letters, digits or underscores';
+const searchMessage = 'Search must contain 1 to 80 valid characters';
+
+const usernameSchema = z
+  .string({ error: usernameMessage })
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9_]{3,30}$/, usernameMessage);
+const searchSchema = z
+  .string({ error: searchMessage })
+  .trim()
+  .refine(
+    (term) =>
+      term.length > 0 &&
+      Array.from(term).length <= 80 &&
+      !/[\0\uD800-\uDFFF]/u.test(term),
+    searchMessage,
+  );
 
 @Injectable()
 export class SearchProfiles {
@@ -23,27 +44,14 @@ export class SearchProfiles {
     }
 
     if (username !== undefined) {
-      const normalized =
-        typeof username === 'string' ? username.trim().toLowerCase() : '';
-      if (!/^[a-z0-9_]{3,30}$/.test(normalized)) {
-        return left(
-          new Error(
-            'Username must contain 3 to 30 letters, digits or underscores',
-          ),
-        );
-      }
-      const profile = await this.profiles.findByUsername(normalized);
+      const parsed = usernameSchema.safeParse(username);
+      if (!parsed.success) return left(new Error(usernameMessage));
+      const profile = await this.profiles.findByUsername(parsed.data);
       return right(profile && offset === 0 ? [profile] : []);
     }
 
-    const term = typeof search === 'string' ? search.trim() : '';
-    if (
-      term.length === 0 ||
-      Array.from(term).length > 80 ||
-      /[\0\uD800-\uDFFF]/u.test(term)
-    ) {
-      return left(new Error('Search must contain 1 to 80 valid characters'));
-    }
-    return right(await this.profiles.searchByName(term, limit, offset));
+    const parsed = searchSchema.safeParse(search);
+    if (!parsed.success) return left(new Error(searchMessage));
+    return right(await this.profiles.searchByName(parsed.data, limit, offset));
   }
 }

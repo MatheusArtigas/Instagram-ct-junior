@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
 import { type Either, left, right } from '../../core/either.js';
 import { User } from '../../enterprise/entities/user.js';
 import {
@@ -14,12 +15,14 @@ import {
   UsernameAlreadyInUseError,
 } from '../errors/registration-errors.js';
 
-export interface RegisterUserRequest {
-  email: string;
-  password: string;
-  username: string;
-  displayName: string;
-}
+const registerUserSchema = z.object({
+  email: z.string(),
+  password: z.string(),
+  username: z.string(),
+  displayName: z.string(),
+});
+
+export type RegisterUserRequest = z.infer<typeof registerUserSchema>;
 
 export interface RegisterUserResponse {
   user: {
@@ -43,7 +46,8 @@ export class RegisterUser {
   async execute(
     request: RegisterUserRequest,
   ): Promise<Either<Error, RegisterUserResponse>> {
-    if (!request || typeof request !== 'object') {
+    const parsed = registerUserSchema.safeParse(request);
+    if (!parsed.success) {
       return left(new InvalidRegistrationDataError());
     }
     const {
@@ -51,15 +55,7 @@ export class RegisterUser {
       password,
       username: inputUsername,
       displayName,
-    } = request;
-    if (
-      typeof inputEmail !== 'string' ||
-      typeof password !== 'string' ||
-      typeof inputUsername !== 'string' ||
-      typeof displayName !== 'string'
-    ) {
-      return left(new InvalidRegistrationDataError());
-    }
+    } = parsed.data;
     const passwordLength = Array.from(password).length;
     if (
       passwordLength < 6 ||

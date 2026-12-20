@@ -1,25 +1,36 @@
 import { BadRequestException } from '@nestjs/common';
+import { z } from 'zod';
+
+const integerParameter = z
+  .string({ error: 'Limit and offset must be non-negative integers' })
+  .regex(/^\d+$/, 'Limit and offset must be non-negative integers')
+  .transform(Number);
+const rangeMessage =
+  'Limit must be 1 to 100 and offset must be 0 to 2147483647';
+const pageSchema = z.object({
+  limit: integerParameter
+    .pipe(
+      z
+        .number({ error: rangeMessage })
+        .min(1, rangeMessage)
+        .max(100, rangeMessage),
+    )
+    .optional(),
+  offset: integerParameter
+    .pipe(z.number({ error: rangeMessage }).max(2_147_483_647, rangeMessage))
+    .optional(),
+});
 
 export function parsePage(
   limit: unknown,
   offset: unknown,
 ): { limit: number; offset: number } | undefined {
   if (limit === undefined && offset === undefined) return undefined;
-  const size = limit === undefined ? 20 : parsePageNumber(limit);
-  const start = offset === undefined ? 0 : parsePageNumber(offset);
-  if (size < 1 || size > 100 || start > 2_147_483_647) {
+  const parsed = pageSchema.safeParse({ limit, offset });
+  if (!parsed.success) {
     throw new BadRequestException(
-      'Limit must be 1 to 100 and offset must be 0 to 2147483647',
+      parsed.error.issues[0]?.message ?? rangeMessage,
     );
   }
-  return { limit: size, offset: start };
-}
-
-function parsePageNumber(value: unknown): number {
-  if (typeof value !== 'string' || !/^\d+$/.test(value)) {
-    throw new BadRequestException(
-      'Limit and offset must be non-negative integers',
-    );
-  }
-  return Number(value);
+  return { limit: parsed.data.limit ?? 20, offset: parsed.data.offset ?? 0 };
 }

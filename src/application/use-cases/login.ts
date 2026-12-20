@@ -1,9 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
 import { type Either, left, right } from '../../core/either.js';
 import { User } from '../../enterprise/entities/user.js';
 import { AccessTokenSigner } from '../cryptography/access-token-signer.js';
 import { PasswordVerifier } from '../cryptography/password-verifier.js';
 import { LoginRepository } from '../repositories/login-repository.js';
+
+const loginSchema = z.object({
+  email: z.string(),
+  password: z
+    .string()
+    .refine((password) => password.length > 0 && password.length <= 120),
+});
 
 export class InvalidCredentialsError extends Error {
   constructor() {
@@ -26,20 +34,14 @@ export class Login {
   async execute(
     input: unknown,
   ): Promise<Either<InvalidCredentialsError, { accessToken: string }>> {
-    if (
-      !input ||
-      typeof input !== 'object' ||
-      !('email' in input) ||
-      typeof input.email !== 'string' ||
-      !('password' in input) ||
-      typeof input.password !== 'string'
-    ) {
+    const parsed = loginSchema.safeParse(input);
+    if (!parsed.success) {
       return left(new InvalidCredentialsError());
     }
 
-    const { password } = input;
-    const email = User.validateEmail(input.email);
-    if (email.isLeft() || !password || password.length > 120) {
+    const { password } = parsed.data;
+    const email = User.validateEmail(parsed.data.email);
+    if (email.isLeft()) {
       return left(new InvalidCredentialsError());
     }
 

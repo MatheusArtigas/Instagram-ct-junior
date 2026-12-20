@@ -17,6 +17,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { z } from 'zod';
 import {
   ImageStorage,
   maxImageBytes,
@@ -28,9 +29,11 @@ import { EditPost } from '../../application/use-cases/edit-post.js';
 import { ListPosts } from '../../application/use-cases/list-posts.js';
 import type { PostSnapshot } from '../../enterprise/entities/post.js';
 import { type AuthenticatedRequest, JwtAuthGuard } from './jwt-auth-guard.js';
+import { parsePage } from './pagination.js';
 import { throwSocialError, withImageStorage } from './social-http-errors.js';
 
-import { parsePage } from './pagination.js';
+const createPostBody = z.object({ description: z.string().nullish() });
+const editPostBody = z.object({ description: z.unknown().nonoptional() });
 
 @Controller()
 @UseGuards(JwtAuthGuard)
@@ -51,13 +54,17 @@ export class PostController {
   )
   async create(
     @Req() request: AuthenticatedRequest,
-    @Body() body: { description?: unknown },
+    @Body() body: unknown,
     @UploadedFile() image?: { buffer: Buffer },
   ) {
+    const parsed = createPostBody.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException('Description must be a string or null');
+    }
     return withImageStorage(async () => {
       const result = await this.createPost.execute(
         request.authenticatedUserId,
-        body?.description ?? null,
+        parsed.data.description ?? null,
         image?.buffer,
       );
       if (result.isLeft()) throwSocialError(result.value);
@@ -70,14 +77,15 @@ export class PostController {
   async edit(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: { description?: unknown },
+    @Body() body: unknown,
   ) {
-    if (body?.description === undefined)
+    const parsed = editPostBody.safeParse(body);
+    if (!parsed.success)
       throw new BadRequestException('Description is required');
     const result = await this.editPost.execute(
       id,
       request.authenticatedUserId,
-      body.description,
+      parsed.data.description,
     );
     if (result.isLeft()) throwSocialError(result.value);
   }
