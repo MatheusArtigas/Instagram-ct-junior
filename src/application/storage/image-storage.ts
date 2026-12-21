@@ -14,8 +14,8 @@ export abstract class ImageStorage {
 }
 
 export class ImageStorageUnavailableError extends Error {
-  constructor() {
-    super('Image storage is unavailable');
+  constructor(options?: ErrorOptions) {
+    super('Image storage is unavailable', options);
   }
 }
 

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Test } from '@nestjs/testing';
 import { vi } from 'vitest';
 import { ProfileDiscoveryRepository } from '../src/application/repositories/profile-discovery-repository.js';
+import { ImageStorage } from '../src/application/storage/image-storage.js';
 import { AppModule } from '../src/infra/app-module.js';
 import { JwtAccessTokens } from '../src/infra/cryptography/jwt-access-tokens.js';
 
@@ -15,7 +16,7 @@ it('searches public profiles by name and looks up a normalized exact username', 
   };
   const repository: ProfileDiscoveryRepository = {
     findByUsername: vi.fn(async (username) =>
-      username === ana.username ? ana : null,
+      username === ana.username ? { ...ana, avatarKey: 'avatar.png' } : null,
     ),
     searchByName: vi.fn(async (name, _limit, offset) =>
       offset === 0 && ana.displayName.toLowerCase().includes(name.toLowerCase())
@@ -23,9 +24,13 @@ it('searches public profiles by name and looks up a normalized exact username', 
         : [],
     ),
   };
+  const avatarUrl = 'https://example.com/signed-avatar';
+  const signAvatar = vi.fn(async () => avatarUrl);
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ProfileDiscoveryRepository)
     .useValue(repository)
+    .overrideProvider(ImageStorage)
+    .useValue({ url: signAvatar })
     .overrideProvider(JwtAccessTokens)
     .useValue({
       verify: (token: string) => (token === 'valid' ? ana.userId : null),
@@ -57,7 +62,8 @@ it('searches public profiles by name and looks up a normalized exact username', 
 
     const exact = await query('?username=%20ANA_SILVA%20');
     expect(exact.status).toBe(200);
-    expect(await exact.json()).toEqual([ana]);
+    expect(await exact.json()).toEqual([{ ...ana, avatarUrl }]);
+    expect(signAvatar).toHaveBeenCalledWith('avatar.png');
     expect(repository.findByUsername).toHaveBeenCalledWith('ana_silva');
 
     expect(await (await query('?username=ana')).json()).toEqual([]);

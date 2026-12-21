@@ -122,7 +122,14 @@ export class PostgresSocialRepository
   async findByUsername(username: string) {
     return (
       (await this.db.orm.public.Profile.where({ username })
-        .select('userId', 'username', 'displayName', 'bio', 'avatarUrl')
+        .select(
+          'userId',
+          'username',
+          'displayName',
+          'bio',
+          'avatarUrl',
+          'avatarKey',
+        )
         .first()) ?? null
     );
   }
@@ -132,7 +139,14 @@ export class PostgresSocialRepository
     return await this.db.orm.public.Profile.where((profile) =>
       profile.displayName.ilike('%' + escaped + '%'),
     )
-      .select('userId', 'username', 'displayName', 'bio', 'avatarUrl')
+      .select(
+        'userId',
+        'username',
+        'displayName',
+        'bio',
+        'avatarUrl',
+        'avatarKey',
+      )
       .orderBy([
         (profile) => profile.displayName.asc(),
         (profile) => profile.username.asc(),

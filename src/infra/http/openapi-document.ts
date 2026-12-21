@@ -224,6 +224,7 @@ export const openApiDocument = {
           }),
           400: error('Filtro ou paginação inválidos.'),
           401: unauthorized,
+          503: unavailable,
         },
       },
     },

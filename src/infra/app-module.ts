@@ -26,7 +26,7 @@ import { PostgresSocialRepository } from './database/postgres-social-repository.
 import { PostController } from './http/post-controller.js';
 import { ProfileDiscoveryController } from './http/profile-discovery-controller.js';
 import { UpdateProfileController } from './http/update-profile-controller.js';
-import { UnavailableImageStorage } from './storage/unavailable-image-storage.js';
+import { createImageStorage } from './storage/r2-image-storage.js';
 
 @Module({
   imports: [CryptographyModule],
@@ -51,7 +51,7 @@ import { UnavailableImageStorage } from './storage/unavailable-image-storage.js'
       useExisting: PostgresSocialRepository,
     },
     { provide: ProfileRepository, useExisting: PostgresSocialRepository },
-    { provide: ImageStorage, useClass: UnavailableImageStorage },
+    { provide: ImageStorage, useFactory: () => createImageStorage(process.env) },
     StoreImage,
     CreatePost,
     DeletePost,

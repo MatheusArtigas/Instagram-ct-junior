@@ -4,6 +4,7 @@ export interface PublicProfile {
   displayName: string;
   bio: string | null;
   avatarUrl: string | null;
+  avatarKey?: string | null;
 }
 
 export abstract class ProfileDiscoveryRepository {
