@@ -7,6 +7,7 @@ import { Test } from '@nestjs/testing';
 import { vi } from 'vitest';
 import { LoginRepository } from '../src/application/repositories/login-repository.js';
 import { PostRepository } from '../src/application/repositories/post-repository.js';
+import { ImageStorage } from '../src/application/storage/image-storage.js';
 import { AppModule } from '../src/infra/app-module.js';
 import { Argon2PasswordHasher } from '../src/infra/cryptography/argon2-password-hasher.js';
 import { JwtAccessTokens } from '../src/infra/cryptography/jwt-access-tokens.js';
@@ -32,6 +33,8 @@ it('authenticates over HTTP and protects the feed with the RS256 token', async (
   const password = ' senha antiga 123 ';
   const passwordHash = await new Argon2PasswordHasher().hash(password);
   const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(ImageStorage)
+    .useValue({})
     .overrideProvider(PostRepository)
     .useValue({ list: async () => [] })
     .overrideProvider(LoginRepository)

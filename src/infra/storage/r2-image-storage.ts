@@ -11,7 +11,6 @@ import {
   ImageStorageUnavailableError,
   type ImageType,
 } from '../../application/storage/image-storage.js';
-import { UnavailableImageStorage } from './unavailable-image-storage.js';
 
 const imageUrlLifetimeSeconds = 15 * 60;
 
@@ -21,9 +20,6 @@ export function createImageStorage(env: NodeJS.ProcessEnv): ImageStorage {
   const accessKeyId = env.R2_ACCESS_KEY_ID?.trim();
   const secretAccessKey = env.R2_SECRET_ACCESS_KEY?.trim();
 
-  if (!endpoint && !bucket && !accessKeyId && !secretAccessKey) {
-    return new UnavailableImageStorage();
-  }
   if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) {
     const missing = Object.entries({
       R2_ENDPOINT: endpoint,

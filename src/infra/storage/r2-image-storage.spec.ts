@@ -4,7 +4,6 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ImageStorageUnavailableError } from '../../application/storage/image-storage.js';
 import { createImageStorage } from './r2-image-storage.js';
 
 const env = {
@@ -17,9 +16,9 @@ const env = {
 afterEach(() => vi.restoreAllMocks());
 
 describe('R2 image storage', () => {
-  it('keeps storage unavailable when all variables are absent', () => {
-    expect(() => createImageStorage({}).ensureAvailable()).toThrow(
-      ImageStorageUnavailableError,
+  it('lists all required variables when no R2 configuration is provided', () => {
+    expect(() => createImageStorage({})).toThrow(
+      'Missing R2 configuration: R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY',
     );
   });
 

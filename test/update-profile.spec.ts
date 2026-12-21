@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { ProfileRepository } from '../src/application/repositories/profile-repository.js';
+import { ImageStorage } from '../src/application/storage/image-storage.js';
 import { Profile } from '../src/enterprise/entities/profile.js';
 import { AppModule } from '../src/infra/app-module.js';
 import { JwtAccessTokens } from '../src/infra/cryptography/jwt-access-tokens.js';
@@ -56,6 +57,8 @@ it('edits only the authenticated profile and returns 409 for a username taken at
     },
   };
   const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(ImageStorage)
+    .useValue({})
     .overrideProvider(ProfileRepository)
     .useValue(repository)
     .overrideProvider(JwtAccessTokens)
