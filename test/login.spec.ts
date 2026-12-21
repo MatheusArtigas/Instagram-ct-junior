@@ -6,11 +6,12 @@ import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { vi } from 'vitest';
 import { LoginRepository } from '../src/application/repositories/login-repository.js';
+import { PostRepository } from '../src/application/repositories/post-repository.js';
 import { AppModule } from '../src/infra/app-module.js';
 import { Argon2PasswordHasher } from '../src/infra/cryptography/argon2-password-hasher.js';
 import { JwtAccessTokens } from '../src/infra/cryptography/jwt-access-tokens.js';
 
-it('authenticates over HTTP and protects GET /me with the RS256 token', async () => {
+it('authenticates over HTTP and protects the feed with the RS256 token', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'ct-jwt-'));
   const privatePath = join(directory, 'secret.private');
   const publicPath = join(directory, 'secret.public');
@@ -31,6 +32,8 @@ it('authenticates over HTTP and protects GET /me with the RS256 token', async ()
   const password = ' senha antiga 123 ';
   const passwordHash = await new Argon2PasswordHasher().hash(password);
   const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(PostRepository)
+    .useValue({ list: async () => [] })
     .overrideProvider(LoginRepository)
     .useValue({
       findCredentialsByEmail: async (email: string) =>
@@ -41,8 +44,8 @@ it('authenticates over HTTP and protects GET /me with the RS256 token', async ()
   try {
     await app.listen(0, '127.0.0.1');
     const url = (await app.getUrl()) + '/login';
-    const me = (authorization?: string) =>
-      fetch(new URL('/me', url), {
+    const feed = (authorization?: string) =>
+      fetch(new URL('/posts', url), {
         headers: authorization ? { authorization } : undefined,
       });
     const post = (body: unknown) =>
@@ -78,16 +81,23 @@ it('authenticates over HTTP and protects GET /me with the RS256 token', async ()
       (signature.startsWith('A') ? 'B' : 'A') + signature.slice(1);
     const alteredToken = `${header}.${payload}.${alteredSignature}`;
     expect(validator.verify(alteredToken)).toBeNull();
-    const authorized = await me(`Bearer ${token}`);
+    const authorized = await feed(`Bearer ${token}`);
     expect(authorized.status).toBe(200);
-    expect(await authorized.json()).toEqual({ id: userId });
+    expect(await authorized.json()).toEqual([]);
+    expect(
+      (
+        await fetch(new URL('/me', url), {
+          headers: { authorization: `Bearer ${token}` },
+        })
+      ).status,
+    ).toBe(404);
     for (const authorization of [
       undefined,
       `Basic ${token}`,
       'Bearer invalid',
       `Bearer ${alteredToken}`,
     ]) {
-      const rejected = await me(authorization);
+      const rejected = await feed(authorization);
       expect(rejected.status).toBe(401);
       expect(rejected.headers.get('www-authenticate')).toBe('Bearer');
     }
@@ -98,7 +108,7 @@ it('authenticates over HTTP and protects GET /me with the RS256 token', async ()
     const clock = vi.spyOn(Date, 'now').mockReturnValue(claims.exp * 1000);
     try {
       expect(validator.verify(token)).toBeNull();
-      expect((await me(`Bearer ${token}`)).status).toBe(401);
+      expect((await feed(`Bearer ${token}`)).status).toBe(401);
     } finally {
       clock.mockRestore();
     }

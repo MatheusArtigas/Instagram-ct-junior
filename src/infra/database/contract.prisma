@@ -10,6 +10,7 @@ model User {
   updatedAt    DateTime @map("updated_at") @db.Timestamptz(3)
   profile      Profile?
   posts        Post[]
+  comments     Comment[]
 
   @@map("users")
 }
@@ -36,8 +37,23 @@ model Post {
   description String?
   imageKey    String   @map("image_key")
   user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  comments    Comment[]
 
   @@index([createdAt, id])
   @@index([userId, createdAt, id])
   @@map("posts")
+}
+
+model Comment {
+  id        String   @id @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  text      String   @db.VarChar(500)
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([postId])
+  @@index([userId])
+  @@map("comments")
 }

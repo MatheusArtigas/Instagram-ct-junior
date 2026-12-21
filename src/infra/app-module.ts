@@ -8,7 +8,10 @@ import { PostgresRegistrationRepository } from './database/postgres-registration
 import { RegisterUserController } from './http/register-user-controller.js';
 import { LoginController } from './http/login-controller.js';
 import { JwtAuthGuard } from './http/jwt-auth-guard.js';
-import { MeController } from './http/me-controller.js';
+import { CommentController } from './http/comment-controller.js';
+import { CommentRepository } from '../application/repositories/comment-repository.js';
+import { CreateComment } from '../application/use-cases/create-comment.js';
+import { DeleteComment } from '../application/use-cases/delete-comment.js';
 import { PostRepository } from '../application/repositories/post-repository.js';
 import { ProfileAvatarRepository } from '../application/repositories/profile-avatar-repository.js';
 import { ProfileDiscoveryRepository } from '../application/repositories/profile-discovery-repository.js';
@@ -33,7 +36,7 @@ import { createImageStorage } from './storage/r2-image-storage.js';
   controllers: [
     RegisterUserController,
     LoginController,
-    MeController,
+    CommentController,
     PostController,
     UpdateProfileController,
     ProfileDiscoveryController,
@@ -45,6 +48,7 @@ import { createImageStorage } from './storage/r2-image-storage.js';
     PostgresRegistrationRepository,
     PostgresSocialRepository,
     { provide: PostRepository, useExisting: PostgresSocialRepository },
+    { provide: CommentRepository, useExisting: PostgresSocialRepository },
     { provide: ProfileAvatarRepository, useExisting: PostgresSocialRepository },
     {
       provide: ProfileDiscoveryRepository,
@@ -54,6 +58,8 @@ import { createImageStorage } from './storage/r2-image-storage.js';
     { provide: ImageStorage, useFactory: () => createImageStorage(process.env) },
     StoreImage,
     CreatePost,
+    CreateComment,
+    DeleteComment,
     DeletePost,
     EditPost,
     ListPosts,

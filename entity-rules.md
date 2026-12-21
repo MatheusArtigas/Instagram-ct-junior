@@ -117,9 +117,9 @@ e aplique a migração com `npx prisma db migrate`. O Docker Compose usa
   O payload contém apenas `sub` (ID do usuário) e `exp` (expiração).
 - [x] Verificar a assinatura com a chave pública e rejeitar tokens alterados
   ou expirados.
-- [x] Proteger rotas com o guard JWT do Nest. `GET /me` exige
-  `Authorization: Bearer <token>` e retorna o ID autenticado a partir do `sub`.
-  Token ausente, inválido ou expirado retorna `401`.
+- [x] Proteger rotas com o guard JWT do Nest. `GET /posts` exige
+  `Authorization: Bearer <token>`. Token ausente, inválido ou expirado retorna
+  `401`.
 
 Em desenvolvimento, gere um par RSA PEM em um local seguro. Por exemplo,
 com OpenSSL, em um diretório sem arquivos de chave existentes:
@@ -171,7 +171,7 @@ autenticação válida, `404` se o perfil não existir e `409` por username em u
   `imageUrl`, resolvida pelo adaptador de imagens.
 - As seis rotas acima exigem JWT. `GET /posts?authorId=<uuid>` filtra pelo
   autor antes da paginação. `GET /my-posts` usa somente o ID autenticado.
-- `GET /me` e `GET /profiles` são as rotas extras e exigem JWT.
+- As rotas extras de busca de perfis e comentários exigem JWT.
 - `GET /profiles?search=ana` procura um trecho do nome público sem distinção
   entre maiúsculas e minúsculas. A busca ordena por nome público e username.
   `GET /profiles?username=ana_silva` compara o username completo após normalização.
@@ -184,6 +184,20 @@ autenticação válida, `404` se o perfil não existir e `409` por username em u
   avatar grava a nova chave antes de apagar a anterior. Se a segunda operação
   falhar, o arquivo antigo pode ficar órfão. Uma fila persistente de limpeza
   e o tratamento de retomada dessas falhas ficam para a integração com R2.
+
+### Comentários
+
+- `POST /post/:postId/comments` aceita `{ "text": "Ótima foto!" }` e retorna
+  `201` com ID, post, autor, texto e data de criação. Qualquer usuário
+  autenticado pode comentar em uma publicação existente. O autor vem do JWT.
+- O texto deve ter de 1 a 500 pontos de código Unicode depois de remover os
+  espaços nas extremidades. Texto ou ID inválido retorna `400`, e publicação
+  ausente retorna `404`.
+- `DELETE /post/:postId/comments/:id` retorna `204` quando o autor exclui
+  seu próprio comentário. Retorna `403` para outro usuário e `404` se o
+  comentário estiver ausente ou pertencer a outra publicação.
+- Ao excluir uma publicação, o PostgreSQL remove seus comentários na mesma
+  operação com a chave estrangeira `ON DELETE CASCADE`.
 
 ## Limites desta definição
 
@@ -267,12 +281,14 @@ autenticação válida, `404` se o perfil não existir e `409` por username em u
   sucesso, falha genérica, claims, prazo, assinatura inválida e expiração.
   Uma verificação adicional com PostgreSQL real confirmou cadastro, login,
   validação pela chave pública e `401` para credenciais inválidas.
-- `src/infra/http/jwt-auth-guard.ts` e `me-controller.ts`: o teste HTTP em
+- `src/infra/http/jwt-auth-guard.ts`: o teste HTTP em
   `test/login.spec.ts` confirma `200` com o token emitido pelo login e
   `401` sem token, com esquema incorreto, token malformado, assinatura
   alterada ou no instante da expiração. Cadastro e login permanecem públicos.
 - `test/social-routes.spec.ts` verifica as rotas de avatar, publicações e feed
   via HTTP com repositórios e armazenamento em memória.
+- `test/comment-routes.spec.ts` cobre criação de comentário, limite de texto,
+  autenticação e exclusão pelo autor via HTTP com repositório em memória.
 - `test/update-profile.spec.ts` verifica a edição autenticada por JSON, a
   validação, a normalização e os conflitos HTTP na consulta e na gravação.
   Um teste local do adaptador Prisma com PostgreSQL embarcado (PGlite) confirmou

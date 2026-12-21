@@ -1,4 +1,5 @@
 import { maxImageBytes } from '../../application/storage/image-storage.js';
+import { maxCommentLength } from '../../enterprise/entities/comment.js';
 
 type Schema = Record<string, unknown>;
 
@@ -59,6 +60,7 @@ const postForbidden = error(
   'Apenas o autor pode alterar ou excluir a publicação.',
 );
 const postId = { in: 'path', name: 'id', required: true, schema: uuid };
+const commentPostId = { ...postId, name: 'postId' };
 const pagination = [
   {
     in: 'query',
@@ -186,16 +188,6 @@ export const openApiDocument = {
         },
       },
     },
-    '/me': {
-      get: {
-        tags: ['Usuários'],
-        summary: 'Consultar o ID do usuário autenticado',
-        responses: {
-          200: response('Identificador do usuário.', object({ id: uuid })),
-          401: unauthorized,
-        },
-      },
-    },
     '/profiles': {
       get: {
         tags: ['Perfis'],
@@ -268,6 +260,7 @@ export const openApiDocument = {
       delete: {
         tags: ['Publicações'],
         summary: 'Excluir uma publicação',
+        description: 'Remove também os comentários da publicação.',
         parameters: [postId],
         responses: {
           200: response('Publicação excluída.'),
@@ -276,6 +269,47 @@ export const openApiDocument = {
           403: postForbidden,
           404: postNotFound,
           503: unavailable,
+        },
+      },
+    },
+    '/post/{postId}/comments': {
+      post: {
+        tags: ['Comentários'],
+        summary: 'Comentar em uma publicação',
+        description:
+          'Qualquer usuário autenticado pode comentar em uma publicação existente.',
+        parameters: [commentPostId],
+        requestBody: body(
+          object({
+            text: {
+              type: 'string',
+              minLength: 1,
+              maxLength: maxCommentLength,
+              description:
+                'O limite é aplicado após remover espaços nas extremidades.',
+              example: 'Ótima foto!',
+            },
+          }),
+        ),
+        responses: {
+          201: response('Comentário criado.', ref('Comment')),
+          400: error('ID da publicação ou texto inválido.'),
+          401: unauthorized,
+          404: postNotFound,
+        },
+      },
+    },
+    '/post/{postId}/comments/{id}': {
+      delete: {
+        tags: ['Comentários'],
+        summary: 'Excluir o próprio comentário',
+        parameters: [commentPostId, postId],
+        responses: {
+          204: response('Comentário excluído.'),
+          400: error('ID da publicação ou do comentário inválido.'),
+          401: unauthorized,
+          403: error('Apenas o autor do comentário pode excluí-lo.'),
+          404: error('Comentário não encontrado nesta publicação.'),
         },
       },
     },
@@ -323,6 +357,13 @@ export const openApiDocument = {
       bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
     },
     schemas: {
+      Comment: object({
+        id: uuid,
+        postId: uuid,
+        userId: uuid,
+        text: { type: 'string', minLength: 1, maxLength: maxCommentLength },
+        createdAt: timestamp,
+      }),
       User: object({
         id: uuid,
         email,

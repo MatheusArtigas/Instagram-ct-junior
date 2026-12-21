@@ -1,6 +1,8 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
+import type { CommentRepository } from '../../application/repositories/comment-repository.js';
+import type { CommentSnapshot } from '../../enterprise/entities/comment.js';
 import type {
   PostPage,
   PostRepository,
@@ -19,6 +21,7 @@ import contractJson from './contract.json' with { type: 'json' };
 export class PostgresSocialRepository
   implements
     PostRepository,
+    CommentRepository,
     ProfileAvatarRepository,
     ProfileDiscoveryRepository,
     ProfileRepository,
@@ -70,6 +73,47 @@ export class PostgresSocialRepository
     const result = await this.db.execute(
       this.db.raw.sql`
         DELETE FROM public.posts WHERE id = ${id}::uuid AND user_id = ${userId}::uuid
+      `
+        .affectedCount()
+        .build(),
+    );
+    return result.affectedRows === 1;
+  }
+
+  async createComment({
+    id,
+    postId,
+    userId,
+    text,
+    createdAt,
+  }: CommentSnapshot) {
+    // Lock the parent until the insert finishes, including concurrent post deletion.
+    const result = await this.db.execute(
+      this.db.raw.sql`
+        INSERT INTO public.comments (id, post_id, user_id, text, created_at)
+        SELECT ${id}::uuid, post.id, ${userId}::uuid, ${text}, ${createdAt.toISOString()}::timestamptz
+        FROM (
+          SELECT id FROM public.posts WHERE id = ${postId}::uuid FOR KEY SHARE
+        ) AS post
+      `
+        .affectedCount()
+        .build(),
+    );
+    return result.affectedRows === 1;
+  }
+
+  async findCommentAuthor(postId: string, id: string) {
+    const comment = await this.db.orm.public.Comment.where({ postId, id })
+      .select('userId')
+      .first();
+    return comment?.userId ?? null;
+  }
+
+  async deleteComment(postId: string, id: string, userId: string) {
+    const result = await this.db.execute(
+      this.db.raw.sql`
+        DELETE FROM public.comments
+        WHERE id = ${id}::uuid AND post_id = ${postId}::uuid AND user_id = ${userId}::uuid
       `
         .affectedCount()
         .build(),
