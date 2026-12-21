@@ -273,6 +273,25 @@ export const openApiDocument = {
       },
     },
     '/post/{postId}/comments': {
+      get: {
+        tags: ['Comentários'],
+        summary: 'Listar comentários de uma publicação',
+        description:
+          'Ordena do mais recente para o mais antigo, com desempate por ID decrescente. A paginação padrão é de 20 resultados a partir de 0.',
+        parameters: [commentPostId, ...pagination],
+        responses: {
+          200: response(
+            'Página de comentários. Retorna uma lista vazia se a página não tiver resultados.',
+            {
+              type: 'array',
+              items: ref('Comment'),
+            },
+          ),
+          400: error('ID da publicação ou paginação inválida.'),
+          401: unauthorized,
+          404: postNotFound,
+        },
+      },
       post: {
         tags: ['Comentários'],
         summary: 'Comentar em uma publicação',

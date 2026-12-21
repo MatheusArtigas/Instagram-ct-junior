@@ -12,6 +12,7 @@ import { CommentController } from './http/comment-controller.js';
 import { CommentRepository } from '../application/repositories/comment-repository.js';
 import { CreateComment } from '../application/use-cases/create-comment.js';
 import { DeleteComment } from '../application/use-cases/delete-comment.js';
+import { ListComments } from '../application/use-cases/list-comments.js';
 import { PostRepository } from '../application/repositories/post-repository.js';
 import { ProfileAvatarRepository } from '../application/repositories/profile-avatar-repository.js';
 import { ProfileDiscoveryRepository } from '../application/repositories/profile-discovery-repository.js';
@@ -60,6 +61,7 @@ import { createImageStorage } from './storage/r2-image-storage.js';
     CreatePost,
     CreateComment,
     DeleteComment,
+    ListComments,
     DeletePost,
     EditPost,
     ListPosts,

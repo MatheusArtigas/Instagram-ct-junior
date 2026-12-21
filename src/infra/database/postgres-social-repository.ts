@@ -109,6 +109,22 @@ export class PostgresSocialRepository
     return comment?.userId ?? null;
   }
 
+  async listComments(postId: string, limit: number, offset: number) {
+    const post = await this.db.orm.public.Post.where({ id: postId })
+      .select('id')
+      .include('comments', (comments) =>
+        comments
+          .orderBy([
+            (comment) => comment.createdAt.desc(),
+            (comment) => comment.id.desc(),
+          ])
+          .offset(offset)
+          .limit(limit),
+      )
+      .first();
+    return post?.comments ?? null;
+  }
+
   async deleteComment(postId: string, id: string, userId: string) {
     const result = await this.db.execute(
       this.db.raw.sql`
