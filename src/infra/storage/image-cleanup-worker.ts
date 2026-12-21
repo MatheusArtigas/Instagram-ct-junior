@@ -9,7 +9,8 @@ import { ImageCleanupQueue } from '../database/image-cleanup-queue.js';
 
 const pollDelayMs = 1_000;
 const leaseSeconds = 60;
-const deleteTimeoutMs = 20_000;
+const storageTimeoutMs = 20_000;
+const sweepIntervalMs = 60 * 60 * 1000;
 const initialRetrySeconds = 5;
 const maxRetrySeconds = 3_600;
 
@@ -19,6 +20,8 @@ export class ImageCleanupWorker implements OnModuleDestroy {
   private running = false;
   private timer?: ReturnType<typeof setTimeout>;
   private inFlight?: Promise<void>;
+  private nextSweepAt = 0;
+  private sweepCursor?: string;
 
   constructor(
     @Inject(ImageCleanupQueue) private readonly queue: ImageCleanupQueue,
@@ -51,6 +54,19 @@ export class ImageCleanupWorker implements OnModuleDestroy {
     } catch {
       this.logger.error('Could not process the image cleanup queue');
     }
+    if (this.running && Date.now() >= this.nextSweepAt) {
+      try {
+        this.sweepCursor = await this.reconcileUploadPage(this.sweepCursor);
+        this.nextSweepAt =
+          Date.now() + (this.sweepCursor ? pollDelayMs : sweepIntervalMs);
+      } catch {
+        this.sweepCursor = undefined;
+        this.nextSweepAt = Date.now() + sweepIntervalMs;
+        this.logger.error(
+          'Could not reconcile new uploads with the image cleanup queue',
+        );
+      }
+    }
     this.schedule(processed ? 0 : pollDelayMs);
   }
 
@@ -61,7 +77,7 @@ export class ImageCleanupWorker implements OnModuleDestroy {
     try {
       await this.storage.remove(
         job.objectKey,
-        AbortSignal.timeout(deleteTimeoutMs),
+        AbortSignal.timeout(storageTimeoutMs),
       );
     } catch {
       const delaySeconds = Math.min(
@@ -77,5 +93,14 @@ export class ImageCleanupWorker implements OnModuleDestroy {
 
     await this.queue.complete(job);
     return true;
+  }
+
+  async reconcileUploadPage(cursor?: string): Promise<string | undefined> {
+    const { keys, nextCursor } = await this.storage.listUploadKeys(
+      cursor,
+      AbortSignal.timeout(storageTimeoutMs),
+    );
+    await this.queue.requeueAbandonedUploads(keys);
+    return nextCursor;
   }
 }

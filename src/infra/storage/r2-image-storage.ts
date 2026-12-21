@@ -1,6 +1,7 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -9,6 +10,7 @@ import type { BeforeApplicationShutdown } from '@nestjs/common';
 import {
   ImageStorage,
   ImageStorageUnavailableError,
+  managedImagePrefix,
   type ImageType,
 } from '../../application/storage/image-storage.js';
 
@@ -70,6 +72,7 @@ class R2ImageStorage extends ImageStorage implements BeforeApplicationShutdown {
     key: string,
     bytes: Uint8Array,
     contentType: ImageType,
+    signal?: AbortSignal,
   ): Promise<void> {
     try {
       await this.client.send(
@@ -79,6 +82,7 @@ class R2ImageStorage extends ImageStorage implements BeforeApplicationShutdown {
           Body: bytes,
           ContentType: contentType,
         }),
+        { abortSignal: signal },
       );
     } catch (cause) {
       throw new ImageStorageUnavailableError({ cause });
@@ -103,6 +107,29 @@ class R2ImageStorage extends ImageStorage implements BeforeApplicationShutdown {
         new GetObjectCommand({ Bucket: this.bucket, Key: key }),
         { expiresIn: imageUrlLifetimeSeconds },
       );
+    } catch (cause) {
+      throw new ImageStorageUnavailableError({ cause });
+    }
+  }
+
+  async listUploadKeys(
+    cursor?: string,
+    signal?: AbortSignal,
+  ): Promise<{ keys: string[]; nextCursor?: string }> {
+    try {
+      const page = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucket,
+          Prefix: managedImagePrefix,
+          MaxKeys: 100,
+          ContinuationToken: cursor,
+        }),
+        { abortSignal: signal },
+      );
+      return {
+        keys: page.Contents?.flatMap(({ Key }) => (Key ? [Key] : [])) ?? [],
+        nextCursor: page.NextContinuationToken,
+      };
     } catch (cause) {
       throw new ImageStorageUnavailableError({ cause });
     }

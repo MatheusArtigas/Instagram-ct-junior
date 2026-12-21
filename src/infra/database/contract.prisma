@@ -60,9 +60,10 @@ model Comment {
 
 model ImageCleanupJob {
   objectKey   String   @id @map("object_key")
-  availableAt DateTime @default(now()) @map("available_at") @db.Timestamptz(3)
+  availableAt DateTime? @default(now()) @map("available_at") @db.Timestamptz(3)
   attempts    Int      @default(0)
   leaseToken  String?  @map("lease_token") @db.Uuid
+  uploadState String? @map("upload_state")
 
   @@index([availableAt, objectKey])
   @@map("image_cleanup_jobs")

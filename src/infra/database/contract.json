@@ -139,7 +139,7 @@
                 }
               },
               "availableAt": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/timestamptz-date@1",
                   "kind": "scalar",
@@ -161,6 +161,13 @@
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
+              },
+              "uploadState": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {},
@@ -177,6 +184,9 @@
                 },
                 "objectKey": {
                   "column": "object_key"
+                },
+                "uploadState": {
+                  "column": "upload_state"
                 }
               },
               "namespaceId": "public",
@@ -645,7 +655,7 @@
                     "expression": "now()",
                     "kind": "function"
                   },
-                  "nullable": false,
+                  "nullable": true,
                   "typeParams": {
                     "precision": 3
                   }
@@ -659,6 +669,11 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "upload_state": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 }
               },
               "foreignKeys": [],
@@ -916,7 +931,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "57428d500de0daee5f543856e77ebe234258a129d25b854b78aef66051b13791"
+    "storageHash": "7550e460373ce0e08b5cbe53f4fdc47af7b8fc5ea279ada00616c8d67b14b7b5"
   },
   "execution": {
     "executionHash": "a63a292b6f59185fcbc4b6653a0000447b654c7ff4482f46af5ae9eef4442f38",

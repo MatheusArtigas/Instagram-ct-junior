@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'57428d500de0daee5f543856e77ebe234258a129d25b854b78aef66051b13791'>;
+  StorageHashBase<'7550e460373ce0e08b5cbe53f4fdc47af7b8fc5ea279ada00616c8d67b14b7b5'>;
 export type ExecutionHash =
   ExecutionHashBase<'a63a292b6f59185fcbc4b6653a0000447b654c7ff4482f46af5ae9eef4442f38'>;
 export type ProfileHash =
@@ -319,6 +319,7 @@ export namespace Models {
     availableAt: FieldOutputTypes['public']['ImageCleanupJob']['availableAt'];
     leaseToken: FieldOutputTypes['public']['ImageCleanupJob']['leaseToken'];
     objectKey: FieldOutputTypes['public']['ImageCleanupJob']['objectKey'];
+    uploadState: FieldOutputTypes['public']['ImageCleanupJob']['uploadState'];
     readonly [RelationKeys]?: never;
   };
   export type public_Post = {
@@ -476,7 +477,7 @@ type ContractBase = Omit<
                 readonly available_at: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
                   readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
@@ -491,6 +492,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly upload_state: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
               };
@@ -796,7 +803,7 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly availableAt: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: {
                   readonly kind: 'scalar';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -811,6 +818,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly uploadState: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
             };
             readonly relations: Record<string, never>;
             readonly storage: {
@@ -821,6 +832,7 @@ type ContractBase = Omit<
                 readonly availableAt: { readonly column: 'available_at' };
                 readonly leaseToken: { readonly column: 'lease_token' };
                 readonly objectKey: { readonly column: 'object_key' };
+                readonly uploadState: { readonly column: 'upload_state' };
               };
             };
           };

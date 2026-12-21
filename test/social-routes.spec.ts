@@ -5,8 +5,10 @@ import { PostRepository } from '../src/application/repositories/post-repository.
 import { ProfileAvatarRepository } from '../src/application/repositories/profile-avatar-repository.js';
 import {
   ImageStorage,
+  ImageStorageUnavailableError,
   maxImageBytes,
 } from '../src/application/storage/image-storage.js';
+import { ImageUploadRepository } from '../src/application/storage/image-upload-repository.js';
 import type { PostSnapshot } from '../src/enterprise/entities/post.js';
 import { AppModule } from '../src/infra/app-module.js';
 import { JwtAccessTokens } from '../src/infra/cryptography/jwt-access-tokens.js';
@@ -30,13 +32,18 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
   const posts = new Map<string, PostSnapshot>();
   const images = new Map<string, Uint8Array>([['old.png', png]]);
   const cleanupKeys: string[] = [];
+  const reserved = new Set<string>();
+  let loseWriteResponse = false;
+  let loseUploadResponse = false;
   const avatars = new Map<string, string>([
     [owner, 'old.png'],
     [other, 'other.png'],
   ]);
   const postsRepository: PostRepository = {
     async create(post) {
+      expect(reserved.delete(post.imageKey)).toBe(true);
       posts.set(post.id, post);
+      if (loseWriteResponse) throw new Error('Lost database response');
     },
     async findById(id) {
       return posts.get(id) ?? null;
@@ -71,20 +78,27 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
     async replaceAvatar(userId, key) {
       const previousKey = avatars.get(userId);
       if (previousKey === undefined) return false;
+      expect(reserved.delete(key)).toBe(true);
       avatars.set(userId, key);
       cleanupKeys.push(previousKey);
+      if (loseWriteResponse) throw new Error('Lost database response');
       return true;
     },
   };
   const storage: ImageStorage = {
     async put(key, bytes) {
+      expect(reserved.has(key)).toBe(true);
       images.set(key, bytes);
+      if (loseUploadResponse) throw new ImageStorageUnavailableError();
     },
     async remove(key) {
       images.delete(key);
     },
     async url(key) {
       return 'https://images.example/' + key;
+    },
+    async listUploadKeys() {
+      return { keys: [] };
     },
   };
 
@@ -95,6 +109,12 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
     .useValue(profilesRepository)
     .overrideProvider(ImageStorage)
     .useValue(storage)
+    .overrideProvider(ImageUploadRepository)
+    .useValue({
+      async reserveUpload(key: string) {
+        reserved.add(key);
+      },
+    })
     .overrideProvider(JwtAccessTokens)
     .useValue({
       verify: (token: string) =>
@@ -295,6 +315,39 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
       'old.png',
       previousAvatar,
     ]);
+
+    loseWriteResponse = true;
+    const lostPost = await request(
+      'POST',
+      '/post',
+      'owner',
+      upload(png, 'Committed'),
+    );
+    expect(lostPost.status).toBe(500);
+    const committed = [...posts.values()].find(
+      (post) => post.description === 'Committed',
+    )!;
+    expect(images.has(committed.imageKey)).toBe(true);
+    expect(reserved.has(committed.imageKey)).toBe(false);
+    const lostAvatar = await request('PATCH', '/user', 'owner', upload(jpeg));
+    expect(lostAvatar.status).toBe(500);
+    expect(images.has(avatars.get(owner)!)).toBe(true);
+    expect(reserved.has(avatars.get(owner)!)).toBe(false);
+
+    loseWriteResponse = false;
+    loseUploadResponse = true;
+    const failedUpload = await request(
+      'POST',
+      '/post',
+      'owner',
+      upload(png, 'Abandoned'),
+    );
+    expect(failedUpload.status).toBe(503);
+    expect(
+      [...posts.values()].some((post) => post.description === 'Abandoned'),
+    ).toBe(false);
+    expect(reserved.size).toBe(1);
+    expect(images.has([...reserved][0])).toBe(true);
   } finally {
     await app.close();
   }

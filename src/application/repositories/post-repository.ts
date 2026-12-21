@@ -6,6 +6,7 @@ export interface PostPage {
 }
 
 export abstract class PostRepository {
+  /** Creates the post and consumes its pending image reservation atomically. */
   abstract create(post: PostSnapshot): Promise<void>;
   abstract findById(id: string): Promise<PostSnapshot | null>;
   abstract list(userId?: string, page?: PostPage): Promise<PostSnapshot[]>;

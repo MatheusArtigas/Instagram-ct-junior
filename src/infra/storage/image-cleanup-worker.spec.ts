@@ -11,14 +11,19 @@ function setup() {
       .mockResolvedValue(null),
     complete: vi.fn().mockResolvedValue(undefined),
     retry: vi.fn().mockResolvedValue(undefined),
+    requeueAbandonedUploads: vi.fn().mockResolvedValue(undefined),
   };
   const remove = vi.fn<ImageStorage['remove']>().mockResolvedValue(undefined);
+  const listUploadKeys = vi
+    .fn<ImageStorage['listUploadKeys']>()
+    .mockResolvedValue({ keys: [] });
   const worker = new ImageCleanupWorker(queue, {
     remove,
+    listUploadKeys,
     put: vi.fn(),
     url: vi.fn(),
   });
-  return { worker, queue, remove };
+  return { worker, queue, remove, listUploadKeys };
 }
 
 const job = {
@@ -86,5 +91,38 @@ describe('ImageCleanupWorker', () => {
     expect(queue.complete).toHaveBeenCalledWith(job);
     await vi.advanceTimersByTimeAsync(2000);
     expect(queue.claim).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes each storage page to the queue to recover late uploads', async () => {
+    vi.useFakeTimers();
+    const { worker, queue, listUploadKeys } = setup();
+    listUploadKeys
+      .mockResolvedValueOnce({ keys: ['uploads/late.png'], nextCursor: 'next' })
+      .mockResolvedValueOnce({ keys: ['uploads/another.png'] });
+
+    worker.start();
+    try {
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(listUploadKeys).toHaveBeenNthCalledWith(
+        1,
+        undefined,
+        expect.any(AbortSignal),
+      );
+      expect(listUploadKeys).toHaveBeenNthCalledWith(
+        2,
+        'next',
+        expect.any(AbortSignal),
+      );
+      expect(queue.requeueAbandonedUploads).toHaveBeenNthCalledWith(1, [
+        'uploads/late.png',
+      ]);
+      expect(queue.requeueAbandonedUploads).toHaveBeenNthCalledWith(2, [
+        'uploads/another.png',
+      ]);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(listUploadKeys).toHaveBeenCalledTimes(2);
+    } finally {
+      await worker.onModuleDestroy();
+    }
   });
 });

@@ -14,6 +14,8 @@ import type {
   ProfileChanges,
   ProfileRepository,
 } from '../../application/repositories/profile-repository.js';
+import { ImageStorageUnavailableError } from '../../application/storage/image-storage.js';
+import type { ImageUploadRepository } from '../../application/storage/image-upload-repository.js';
 import type { PostSnapshot } from '../../enterprise/entities/post.js';
 import type { Contract } from './contract.d.js';
 import contractJson from './contract.json' with { type: 'json' };
@@ -31,6 +33,7 @@ export class PostgresSocialRepository
     ProfileDiscoveryRepository,
     ProfileRepository,
     ImageCleanupQueue,
+    ImageUploadRepository,
     BeforeApplicationShutdown
 {
   private readonly db = postgres({
@@ -43,7 +46,33 @@ export class PostgresSocialRepository
   }
 
   async create(post: PostSnapshot) {
-    await this.db.orm.public.Post.create(post);
+    await this.db.transaction(async (tx) => {
+      const reservation = await tx.execute(this.consumeUpload(post.imageKey));
+      if (reservation.affectedRows !== 1)
+        throw new ImageStorageUnavailableError();
+      await tx.orm.public.Post.create(post);
+    });
+  }
+
+  async reserveUpload(key: string): Promise<void> {
+    await this.db.execute(
+      this.db.raw.sql`
+        INSERT INTO public.image_cleanup_jobs (object_key, upload_state, available_at)
+        VALUES (${key}, 'pending', statement_timestamp() + interval '15 minutes')
+      `
+        .affectedCount()
+        .build(),
+    );
+  }
+
+  private consumeUpload(key: string) {
+    return this.db.raw.sql`
+      DELETE FROM public.image_cleanup_jobs
+      WHERE object_key = ${key} AND upload_state = 'pending' AND available_at > clock_timestamp()
+        AND attempts = 0 AND lease_token IS NULL
+    `
+      .affectedCount()
+      .build();
   }
 
   async findById(id: string) {
@@ -161,6 +190,9 @@ export class PostgresSocialRepository
       );
       const [profile] = profiles;
       if (!profile) return false;
+      const reservation = await tx.execute(this.consumeUpload(key));
+      if (reservation.affectedRows !== 1)
+        throw new ImageStorageUnavailableError();
       await tx.execute(
         tx.raw.sql`
           UPDATE public.profiles SET avatar_key = ${key},
@@ -193,6 +225,7 @@ export class PostgresSocialRepository
         UPDATE public.image_cleanup_jobs AS job
         SET available_at = statement_timestamp() + make_interval(secs => ${leaseSeconds}::integer),
             lease_token = ${leaseToken}::uuid,
+            upload_state = CASE WHEN job.upload_state = 'pending' THEN 'abandoned' ELSE job.upload_state END,
             attempts = job.attempts + 1
         FROM pending
         WHERE job.object_key = pending.object_key
@@ -207,8 +240,15 @@ export class PostgresSocialRepository
   async complete({ objectKey, leaseToken }: ImageCleanupJob): Promise<void> {
     await this.db.execute(
       this.db.raw.sql`
+        WITH cleaned_upload AS (
+          UPDATE public.image_cleanup_jobs
+          SET upload_state = 'cleaned', available_at = NULL, lease_token = NULL
+          WHERE object_key = ${objectKey} AND lease_token = ${leaseToken}::uuid
+            AND upload_state = 'abandoned'
+        )
         DELETE FROM public.image_cleanup_jobs
         WHERE object_key = ${objectKey} AND lease_token = ${leaseToken}::uuid
+          AND upload_state IS NULL
       `
         .affectedCount()
         .build(),
@@ -225,6 +265,21 @@ export class PostgresSocialRepository
         SET available_at = statement_timestamp() + make_interval(secs => ${delaySeconds}::integer),
             lease_token = NULL
         WHERE object_key = ${objectKey} AND lease_token = ${leaseToken}::uuid
+      `
+        .affectedCount()
+        .build(),
+    );
+  }
+
+  async requeueAbandonedUploads(keys: string[]): Promise<void> {
+    if (keys.length === 0) return;
+    // Only uploads abandoned by this database may be scheduled again after a late PUT.
+    await this.db.execute(
+      this.db.raw.sql`
+        UPDATE public.image_cleanup_jobs
+        SET upload_state = 'abandoned', available_at = statement_timestamp()
+        WHERE upload_state = 'cleaned'
+          AND object_key IN (SELECT jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb))
       `
         .affectedCount()
         .build(),

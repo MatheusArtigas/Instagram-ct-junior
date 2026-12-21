@@ -1,4 +1,4 @@
 export abstract class ProfileAvatarRepository {
-  /** Updates the avatar and enqueues the old key atomically if the profile exists. */
+  /** Consumes the image reservation, updates the avatar, and queues the old key atomically. */
   abstract replaceAvatar(userId: string, key: string): Promise<boolean>;
 }

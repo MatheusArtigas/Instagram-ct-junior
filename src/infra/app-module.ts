@@ -18,6 +18,7 @@ import { ProfileAvatarRepository } from '../application/repositories/profile-ava
 import { ProfileDiscoveryRepository } from '../application/repositories/profile-discovery-repository.js';
 import { ProfileRepository } from '../application/repositories/profile-repository.js';
 import { ImageStorage } from '../application/storage/image-storage.js';
+import { ImageUploadRepository } from '../application/storage/image-upload-repository.js';
 import { StoreImage } from '../application/storage/store-image.js';
 import { CreatePost } from '../application/use-cases/create-post.js';
 import { DeletePost } from '../application/use-cases/delete-post.js';
@@ -51,6 +52,7 @@ import { createImageStorage } from './storage/r2-image-storage.js';
     PostgresRegistrationRepository,
     PostgresSocialRepository,
     { provide: ImageCleanupQueue, useExisting: PostgresSocialRepository },
+    { provide: ImageUploadRepository, useExisting: PostgresSocialRepository },
     ImageCleanupWorker,
     { provide: PostRepository, useExisting: PostgresSocialRepository },
     { provide: CommentRepository, useExisting: PostgresSocialRepository },
