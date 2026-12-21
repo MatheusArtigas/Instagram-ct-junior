@@ -8,6 +8,10 @@
       "model": "Comment",
       "namespace": "public"
     },
+    "image_cleanup_jobs": {
+      "model": "ImageCleanupJob",
+      "namespace": "public"
+    },
     "posts": {
       "model": "Post",
       "namespace": "public"
@@ -123,6 +127,60 @@
               },
               "namespaceId": "public",
               "table": "comments"
+            }
+          },
+          "ImageCleanupJob": {
+            "fields": {
+              "attempts": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "availableAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "leaseToken": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "objectKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "attempts": {
+                  "column": "attempts"
+                },
+                "availableAt": {
+                  "column": "available_at"
+                },
+                "leaseToken": {
+                  "column": "lease_token"
+                },
+                "objectKey": {
+                  "column": "object_key"
+                }
+              },
+              "namespaceId": "public",
+              "table": "image_cleanup_jobs"
             }
           },
           "Post": {
@@ -569,6 +627,58 @@
               },
               "uniques": []
             },
+            "image_cleanup_jobs": {
+              "columns": {
+                "attempts": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "available_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "lease_token": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "object_key": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "available_at",
+                    "object_key"
+                  ],
+                  "name": "image_cleanup_jobs_available_at_object_key_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "object_key"
+                ]
+              },
+              "uniques": []
+            },
             "posts": {
               "columns": {
                 "created_at": {
@@ -806,7 +916,28 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "8371942d82ddb7555e23b87328132faa8b5e916e95af599052c7deee9e0e155c"
+    "storageHash": "57428d500de0daee5f543856e77ebe234258a129d25b854b78aef66051b13791"
+  },
+  "execution": {
+    "executionHash": "a63a292b6f59185fcbc4b6653a0000447b654c7ff4482f46af5ae9eef4442f38",
+    "mutations": {
+      "defaults": [
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "image_cleanup_jobs",
+            "field": "available_at",
+            "namespace": "public"
+          }
+        }
+      ]
+    }
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

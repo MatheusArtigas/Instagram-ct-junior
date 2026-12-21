@@ -57,3 +57,13 @@ model Comment {
   @@index([userId])
   @@map("comments")
 }
+
+model ImageCleanupJob {
+  objectKey   String   @id @map("object_key")
+  availableAt DateTime @default(now()) @map("available_at") @db.Timestamptz(3)
+  attempts    Int      @default(0)
+  leaseToken  String?  @map("lease_token") @db.Uuid
+
+  @@index([availableAt, objectKey])
+  @@map("image_cleanup_jobs")
+}

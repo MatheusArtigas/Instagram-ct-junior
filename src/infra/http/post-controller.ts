@@ -96,8 +96,9 @@ export class PostController {
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    const result = await withImageStorage(() =>
-      this.deletePost.execute(id, request.authenticatedUserId),
+    const result = await this.deletePost.execute(
+      id,
+      request.authenticatedUserId,
     );
     if (result.isLeft()) throwSocialError(result.value);
   }

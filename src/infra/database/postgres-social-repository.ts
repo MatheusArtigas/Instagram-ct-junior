@@ -1,4 +1,5 @@
-import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { Injectable, type BeforeApplicationShutdown } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
 import type { CommentRepository } from '../../application/repositories/comment-repository.js';
@@ -16,6 +17,10 @@ import type {
 import type { PostSnapshot } from '../../enterprise/entities/post.js';
 import type { Contract } from './contract.d.js';
 import contractJson from './contract.json' with { type: 'json' };
+import type {
+  ImageCleanupJob,
+  ImageCleanupQueue,
+} from './image-cleanup-queue.js';
 
 @Injectable()
 export class PostgresSocialRepository
@@ -25,14 +30,15 @@ export class PostgresSocialRepository
     ProfileAvatarRepository,
     ProfileDiscoveryRepository,
     ProfileRepository,
-    OnModuleDestroy
+    ImageCleanupQueue,
+    BeforeApplicationShutdown
 {
   private readonly db = postgres({
     contract: contractFromJson<Contract>(contractJson),
     url: process.env.DATABASE_URL,
   });
 
-  async onModuleDestroy() {
+  async beforeApplicationShutdown() {
     await this.db.close();
   }
 
@@ -72,7 +78,13 @@ export class PostgresSocialRepository
   async delete(id: string, userId: string) {
     const result = await this.db.execute(
       this.db.raw.sql`
-        DELETE FROM public.posts WHERE id = ${id}::uuid AND user_id = ${userId}::uuid
+        WITH deleted AS (
+          DELETE FROM public.posts
+          WHERE id = ${id}::uuid AND user_id = ${userId}::uuid
+          RETURNING image_key
+        )
+        INSERT INTO public.image_cleanup_jobs (object_key)
+        SELECT image_key FROM deleted
       `
         .affectedCount()
         .build(),
@@ -148,7 +160,7 @@ export class PostgresSocialRepository
           .build(),
       );
       const [profile] = profiles;
-      if (!profile) return null;
+      if (!profile) return false;
       await tx.execute(
         tx.raw.sql`
           UPDATE public.profiles SET avatar_key = ${key},
@@ -158,8 +170,65 @@ export class PostgresSocialRepository
           .affectedCount()
           .build(),
       );
-      return profile.replacement as { previousKey: string | null };
+      const { previousKey } = profile.replacement as {
+        previousKey: string | null;
+      };
+      if (previousKey && previousKey !== key) {
+        await tx.orm.public.ImageCleanupJob.create({ objectKey: previousKey });
+      }
+      return true;
     });
+  }
+
+  async claim(leaseSeconds: number): Promise<ImageCleanupJob | null> {
+    const leaseToken = randomUUID();
+    const [job] = await this.db.query(
+      this.db.raw.sql`
+        WITH pending AS (
+          SELECT object_key FROM public.image_cleanup_jobs
+          WHERE available_at <= statement_timestamp()
+          ORDER BY available_at, object_key
+          LIMIT 1 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE public.image_cleanup_jobs AS job
+        SET available_at = statement_timestamp() + make_interval(secs => ${leaseSeconds}::integer),
+            lease_token = ${leaseToken}::uuid,
+            attempts = job.attempts + 1
+        FROM pending
+        WHERE job.object_key = pending.object_key
+        RETURNING job.object_key AS "objectKey", job.attempts
+      `
+        .returnsRow({ objectKey: 'pg/text@1', attempts: 'pg/int4@1' })
+        .build(),
+    );
+    return job ? { ...job, leaseToken } : null;
+  }
+
+  async complete({ objectKey, leaseToken }: ImageCleanupJob): Promise<void> {
+    await this.db.execute(
+      this.db.raw.sql`
+        DELETE FROM public.image_cleanup_jobs
+        WHERE object_key = ${objectKey} AND lease_token = ${leaseToken}::uuid
+      `
+        .affectedCount()
+        .build(),
+    );
+  }
+
+  async retry(
+    { objectKey, leaseToken }: ImageCleanupJob,
+    delaySeconds: number,
+  ): Promise<void> {
+    await this.db.execute(
+      this.db.raw.sql`
+        UPDATE public.image_cleanup_jobs
+        SET available_at = statement_timestamp() + make_interval(secs => ${delaySeconds}::integer),
+            lease_token = NULL
+        WHERE object_key = ${objectKey} AND lease_token = ${leaseToken}::uuid
+      `
+        .affectedCount()
+        .build(),
+    );
   }
 
   async findByUserId(userId: string) {

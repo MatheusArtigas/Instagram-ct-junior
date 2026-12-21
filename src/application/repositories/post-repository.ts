@@ -14,5 +14,6 @@ export abstract class PostRepository {
     userId: string,
     description: string | null,
   ): Promise<boolean>;
+  /** Deletes the post and enqueues its image key atomically. */
   abstract delete(id: string, userId: string): Promise<boolean>;
 }

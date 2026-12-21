@@ -27,6 +27,8 @@ import { UpdateProfileAvatar } from '../application/use-cases/update-profile-ava
 import { UpdateProfile } from '../application/use-cases/update-profile.js';
 import { SearchProfiles } from '../application/use-cases/search-profiles.js';
 import { PostgresSocialRepository } from './database/postgres-social-repository.js';
+import { ImageCleanupQueue } from './database/image-cleanup-queue.js';
+import { ImageCleanupWorker } from './storage/image-cleanup-worker.js';
 import { PostController } from './http/post-controller.js';
 import { ProfileDiscoveryController } from './http/profile-discovery-controller.js';
 import { UpdateProfileController } from './http/update-profile-controller.js';
@@ -48,6 +50,8 @@ import { createImageStorage } from './storage/r2-image-storage.js';
     JwtAuthGuard,
     PostgresRegistrationRepository,
     PostgresSocialRepository,
+    { provide: ImageCleanupQueue, useExisting: PostgresSocialRepository },
+    ImageCleanupWorker,
     { provide: PostRepository, useExisting: PostgresSocialRepository },
     { provide: CommentRepository, useExisting: PostgresSocialRepository },
     { provide: ProfileAvatarRepository, useExisting: PostgresSocialRepository },

@@ -5,7 +5,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { OnModuleDestroy } from '@nestjs/common';
+import type { BeforeApplicationShutdown } from '@nestjs/common';
 import {
   ImageStorage,
   ImageStorageUnavailableError,
@@ -58,16 +58,12 @@ export function createImageStorage(env: NodeJS.ProcessEnv): ImageStorage {
   return new R2ImageStorage(client, bucket);
 }
 
-class R2ImageStorage extends ImageStorage implements OnModuleDestroy {
+class R2ImageStorage extends ImageStorage implements BeforeApplicationShutdown {
   constructor(
     private readonly client: S3Client,
     private readonly bucket: string,
   ) {
     super();
-  }
-
-  ensureAvailable(): void {
-    // This adapter is created only when the R2 configuration is complete.
   }
 
   async put(
@@ -89,10 +85,11 @@ class R2ImageStorage extends ImageStorage implements OnModuleDestroy {
     }
   }
 
-  async remove(key: string): Promise<void> {
+  async remove(key: string, signal?: AbortSignal): Promise<void> {
     try {
       await this.client.send(
         new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
+        { abortSignal: signal },
       );
     } catch (cause) {
       throw new ImageStorageUnavailableError({ cause });
@@ -111,7 +108,7 @@ class R2ImageStorage extends ImageStorage implements OnModuleDestroy {
     }
   }
 
-  onModuleDestroy(): void {
+  beforeApplicationShutdown(): void {
     this.client.destroy();
   }
 }

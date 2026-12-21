@@ -153,7 +153,9 @@ export const openApiDocument = {
           },
         },
         responses: {
-          204: response('Perfil ou avatar atualizado.'),
+          204: response(
+            'Perfil ou avatar atualizado. O arquivo do avatar anterior é removido em segundo plano.',
+          ),
           400: error('Campos do perfil ou imagem inválidos.'),
           401: unauthorized,
           404: error('Perfil não encontrado.'),
@@ -260,7 +262,8 @@ export const openApiDocument = {
       delete: {
         tags: ['Publicações'],
         summary: 'Excluir uma publicação',
-        description: 'Remove também os comentários da publicação.',
+        description:
+          'Remove os comentários junto com a publicação e enfileira a exclusão do arquivo de imagem para processamento em segundo plano.',
         parameters: [postId],
         responses: {
           200: response('Publicação excluída.'),
@@ -268,7 +271,6 @@ export const openApiDocument = {
           401: unauthorized,
           403: postForbidden,
           404: postNotFound,
-          503: unavailable,
         },
       },
     },

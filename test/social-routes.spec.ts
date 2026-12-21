@@ -29,6 +29,7 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
   const other = randomUUID();
   const posts = new Map<string, PostSnapshot>();
   const images = new Map<string, Uint8Array>([['old.png', png]]);
+  const cleanupKeys: string[] = [];
   const avatars = new Map<string, string>([
     [owner, 'old.png'],
     [other, 'other.png'],
@@ -59,19 +60,23 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
       return true;
     },
     async delete(id, userId) {
-      return posts.get(id)?.userId === userId && posts.delete(id);
+      const post = posts.get(id);
+      if (post?.userId !== userId) return false;
+      posts.delete(id);
+      cleanupKeys.push(post.imageKey);
+      return true;
     },
   };
   const profilesRepository: ProfileAvatarRepository = {
     async replaceAvatar(userId, key) {
       const previousKey = avatars.get(userId);
-      if (previousKey === undefined) return null;
+      if (previousKey === undefined) return false;
       avatars.set(userId, key);
-      return { previousKey };
+      cleanupKeys.push(previousKey);
+      return true;
     },
   };
   const storage: ImageStorage = {
-    ensureAvailable() {},
     async put(key, bytes) {
       images.set(key, bytes);
     },
@@ -247,6 +252,7 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
       (await request('PATCH', postPath, 'other', { description: 'No' })).status,
     ).toBe(403);
     expect((await request('DELETE', postPath, 'other')).status).toBe(403);
+    expect(cleanupKeys).toEqual([]);
     expect((await request('PATCH', postPath, 'owner', {})).status).toBe(400);
     expect(
       (await request('PATCH', postPath, 'other', { description: 1 })).status,
@@ -263,7 +269,9 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
     const deleted = await request('DELETE', postPath, 'owner');
     expect(deleted.status).toBe(200);
     expect(await deleted.text()).toBe('');
-    expect(images.has(firstRecord.imageKey)).toBe(false);
+    expect(posts.has(first.id)).toBe(false);
+    expect(images.has(firstRecord.imageKey)).toBe(true);
+    expect(cleanupKeys).toEqual([firstRecord.imageKey]);
     expect((await request('DELETE', postPath, 'owner')).status).toBe(404);
     expect(
       (await request('PATCH', postPath, 'owner', { description: 'Missing' }))
@@ -272,15 +280,21 @@ it('creates, lists, edits and deletes posts, and replaces only the authenticated
 
     const updated = await request('PATCH', '/user', 'owner', upload(jpeg));
     expect(updated.status).toBe(204);
-    expect(images.has('old.png')).toBe(false);
+    expect(images.has('old.png')).toBe(true);
+    expect(cleanupKeys).toEqual([firstRecord.imageKey, 'old.png']);
     expect(images.has(avatars.get(owner)!)).toBe(true);
     expect(avatars.get(other)).toBe('other.png');
     const previousAvatar = avatars.get(owner)!;
     expect(
       (await request('PATCH', '/user', 'owner', upload(webp))).status,
     ).toBe(204);
-    expect(images.has(previousAvatar)).toBe(false);
+    expect(images.has(previousAvatar)).toBe(true);
     expect(avatars.get(owner)).toMatch(/\.webp$/);
+    expect(cleanupKeys).toEqual([
+      firstRecord.imageKey,
+      'old.png',
+      previousAvatar,
+    ]);
   } finally {
     await app.close();
   }

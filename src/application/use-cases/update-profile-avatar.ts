@@ -17,11 +17,9 @@ export class UpdateProfileAvatar {
   async execute(userId: string, image?: Buffer): Promise<Either<Error, void>> {
     const stored = await this.storeImage.execute(image);
     if (stored.isLeft()) return left(stored.value);
-    let replacement: Awaited<
-      ReturnType<ProfileAvatarRepository['replaceAvatar']>
-    >;
+    let replaced: boolean;
     try {
-      replacement = await this.profiles.replaceAvatar(userId, stored.value);
+      replaced = await this.profiles.replaceAvatar(userId, stored.value);
     } catch (error) {
       try {
         await this.storage.remove(stored.value);
@@ -33,12 +31,10 @@ export class UpdateProfileAvatar {
       }
       throw error;
     }
-    if (!replacement) {
+    if (!replaced) {
       await this.storage.remove(stored.value);
       return left(new ProfileNotFoundError());
     }
-    if (replacement.previousKey)
-      await this.storage.remove(replacement.previousKey);
     return right(undefined);
   }
 }

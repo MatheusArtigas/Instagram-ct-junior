@@ -1,0 +1,99 @@
+[
+  {
+    "id": "table.image_cleanup_jobs",
+    "label": "Create table \"image_cleanup_jobs\"",
+    "summary": "Creates table \"image_cleanup_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "image_cleanup_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"image_cleanup_jobs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_cleanup_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"image_cleanup_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"image_cleanup_jobs\"",
+        "sql": "CREATE TABLE \"public\".\"image_cleanup_jobs\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"available_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"lease_token\" uuid,\n  \"object_key\" text NOT NULL,\n  PRIMARY KEY (\"object_key\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"image_cleanup_jobs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"image_cleanup_jobs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"image_cleanup_jobs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.image_cleanup_jobs.image_cleanup_jobs_available_at_object_key_idx",
+    "label": "Create index \"image_cleanup_jobs_available_at_object_key_idx\" on \"image_cleanup_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "image_cleanup_jobs_available_at_object_key_idx",
+        "table": "image_cleanup_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"image_cleanup_jobs_available_at_object_key_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_cleanup_jobs_available_at_object_key_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"image_cleanup_jobs_available_at_object_key_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"image_cleanup_jobs_available_at_object_key_idx\"",
+        "sql": "CREATE INDEX \"image_cleanup_jobs_available_at_object_key_idx\" ON \"public\".\"image_cleanup_jobs\" (\"available_at\", \"object_key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"image_cleanup_jobs_available_at_object_key_idx\" exists on \"image_cleanup_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"image_cleanup_jobs_available_at_object_key_idx\"",
+          "i",
+          "I",
+          "\"public\".\"image_cleanup_jobs\"",
+          "btree",
+          "[\"available_at\",\"object_key\"]"
+        ]
+      }
+    ]
+  }
+]

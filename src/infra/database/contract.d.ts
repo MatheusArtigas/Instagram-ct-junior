@@ -18,8 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'8371942d82ddb7555e23b87328132faa8b5e916e95af599052c7deee9e0e155c'>;
-export type ExecutionHash = ExecutionHashBase<string>;
+  StorageHashBase<'57428d500de0daee5f543856e77ebe234258a129d25b854b78aef66051b13791'>;
+export type ExecutionHash =
+  ExecutionHashBase<'a63a292b6f59185fcbc4b6653a0000447b654c7ff4482f46af5ae9eef4442f38'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -313,6 +314,13 @@ export namespace Models {
     user: public_User;
     readonly [RelationKeys]?: 'post' | 'user';
   };
+  export type public_ImageCleanupJob = {
+    attempts: FieldOutputTypes['public']['ImageCleanupJob']['attempts'];
+    availableAt: FieldOutputTypes['public']['ImageCleanupJob']['availableAt'];
+    leaseToken: FieldOutputTypes['public']['ImageCleanupJob']['leaseToken'];
+    objectKey: FieldOutputTypes['public']['ImageCleanupJob']['objectKey'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Post = {
     createdAt: FieldOutputTypes['public']['Post']['createdAt'];
     description: FieldOutputTypes['public']['Post']['description'];
@@ -352,6 +360,7 @@ export namespace Models {
 export declare const models: {
   public: {
     Comment: Models.public_Comment;
+    ImageCleanupJob: Models.public_ImageCleanupJob;
     Post: Models.public_Post;
     Profile: Models.public_Profile;
     User: Models.public_User;
@@ -451,6 +460,50 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly image_cleanup_jobs: {
+              columns: {
+                readonly attempts: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly available_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly lease_token: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly object_key: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['object_key'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'image_cleanup_jobs_available_at_object_key_idx';
+                  readonly columns: readonly ['available_at', 'object_key'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
             };
             readonly posts: {
               columns: {
@@ -661,6 +714,10 @@ type ContractBase = Omit<
   readonly targetFamily: 'sql';
   readonly roots: {
     readonly comments: { readonly namespace: 'public' & NamespaceId; readonly model: 'Comment' };
+    readonly image_cleanup_jobs: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ImageCleanupJob';
+    };
     readonly posts: { readonly namespace: 'public' & NamespaceId; readonly model: 'Post' };
     readonly profiles: { readonly namespace: 'public' & NamespaceId; readonly model: 'Profile' };
     readonly users: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
@@ -729,6 +786,41 @@ type ContractBase = Omit<
                 readonly postId: { readonly column: 'post_id' };
                 readonly text: { readonly column: 'text' };
                 readonly userId: { readonly column: 'user_id' };
+              };
+            };
+          };
+          readonly ImageCleanupJob: {
+            readonly fields: {
+              readonly attempts: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly availableAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly leaseToken: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly objectKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'image_cleanup_jobs';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly attempts: { readonly column: 'attempts' };
+                readonly availableAt: { readonly column: 'available_at' };
+                readonly leaseToken: { readonly column: 'lease_token' };
+                readonly objectKey: { readonly column: 'object_key' };
               };
             };
           };
@@ -970,6 +1062,25 @@ type ContractBase = Omit<
     | 'db.scalarList'
   )[];
   readonly extensions: {};
+  readonly execution: {
+    readonly executionHash: ExecutionHash;
+    readonly mutations: {
+      readonly defaults: readonly [
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'image_cleanup_jobs';
+            readonly field: 'available_at';
+            readonly namespace: 'public';
+          };
+        },
+      ];
+    };
+  };
   readonly meta: {};
   readonly profileHash: ProfileHash;
 };
