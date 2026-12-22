@@ -21,9 +21,7 @@ export class JwtAccessTokens extends AccessTokenSigner {
 
   private getPublicKey(): KeyObject {
     if (!this.publicKey) {
-      const path = process.env.JWT_PUBLIC_KEY_PATH;
-      if (!path) throw new Error('JWT_PUBLIC_KEY_PATH is required');
-      const key = createPublicKey(readFileSync(path));
+      const key = createPublicKey(readKey('JWT_PUBLIC_KEY'));
       assertRsaKey(key);
       this.publicKey = key;
     }
@@ -32,9 +30,7 @@ export class JwtAccessTokens extends AccessTokenSigner {
 
   private getPrivateKey(): KeyObject {
     if (!this.privateKey) {
-      const path = process.env.JWT_PRIVATE_KEY_PATH;
-      if (!path) throw new Error('JWT_PRIVATE_KEY_PATH is required');
-      const key = createPrivateKey(readFileSync(path));
+      const key = createPrivateKey(readKey('JWT_PRIVATE_KEY'));
       assertRsaKey(key);
       if (!createPublicKey(key).equals(this.getPublicKey())) {
         throw new Error(
@@ -110,6 +106,22 @@ export class JwtAccessTokens extends AccessTokenSigner {
     }
     return null;
   }
+}
+
+// Hosts with an ephemeral filesystem, such as Render, get the PEM contents from
+// environment secrets; *_PATH remains supported for local runs. Values pasted
+// in a dashboard may be quoted or carry escaped line breaks.
+function readKey(name: 'JWT_PUBLIC_KEY' | 'JWT_PRIVATE_KEY'): string | Buffer {
+  const pem = process.env[name]
+    ?.trim()
+    .replace(/^(["'])([\s\S]*)\1$/, '$2')
+    .replaceAll('\\r\\n', '\n')
+    .replaceAll('\\n', '\n')
+    .trim();
+  if (pem) return pem;
+  const path = process.env[`${name}_PATH`];
+  if (!path) throw new Error(`${name} or ${name}_PATH is required`);
+  return readFileSync(path);
 }
 
 function assertRsaKey(key: KeyObject): void {
