@@ -7,7 +7,10 @@ import { ImageCleanupWorker } from './storage/image-cleanup-worker.js';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.enableShutdownHooks();
-  if (process.env.NODE_ENV !== 'production') {
+  if (
+    process.env.NODE_ENV !== 'production' ||
+    process.env.SWAGGER_ENABLED === 'true'
+  ) {
     registerSwaggerDocumentation(app);
   }
   await app.listen(process.env.PORT ?? 3000);
