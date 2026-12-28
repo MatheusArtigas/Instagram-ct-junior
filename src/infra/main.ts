@@ -5,7 +5,9 @@ import { registerSwaggerDocumentation } from './http/swagger-documentation.js';
 import { ImageCleanupWorker } from './storage/image-cleanup-worker.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    cors: true,
+  });
   app.enableShutdownHooks();
   if (
     process.env.NODE_ENV !== 'production' ||
