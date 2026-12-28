@@ -190,6 +190,20 @@ export const openApiDocument = {
         },
       },
     },
+    '/user-info/{id}': {
+      get: {
+        tags: ['Perfis'],
+        summary: 'Consultar perfil público pelo ID do usuário',
+        parameters: [{ in: 'path', name: 'id', required: true, schema: uuid }],
+        responses: {
+          200: response('Perfil público encontrado.', ref('PublicProfile')),
+          400: error('ID do usuário inválido.'),
+          401: unauthorized,
+          404: error('Perfil não encontrado.'),
+          503: unavailable,
+        },
+      },
+    },
     '/profiles': {
       get: {
         tags: ['Perfis'],

@@ -27,12 +27,14 @@ import { ListPosts } from '../application/use-cases/list-posts.js';
 import { UpdateProfileAvatar } from '../application/use-cases/update-profile-avatar.js';
 import { UpdateProfile } from '../application/use-cases/update-profile.js';
 import { SearchProfiles } from '../application/use-cases/search-profiles.js';
+import { GetUserInfo } from '../application/use-cases/get-user-info.js';
 import { PostgresSocialRepository } from './database/postgres-social-repository.js';
 import { ImageCleanupQueue } from './database/image-cleanup-queue.js';
 import { ImageCleanupWorker } from './storage/image-cleanup-worker.js';
 import { PostController } from './http/post-controller.js';
 import { ProfileDiscoveryController } from './http/profile-discovery-controller.js';
 import { UpdateProfileController } from './http/update-profile-controller.js';
+import { UserInfoController } from './http/user-info-controller.js';
 import { createImageStorage } from './storage/r2-image-storage.js';
 
 @Module({
@@ -44,6 +46,7 @@ import { createImageStorage } from './storage/r2-image-storage.js';
     PostController,
     UpdateProfileController,
     ProfileDiscoveryController,
+    UserInfoController,
   ],
   providers: [
     RegisterUser,
@@ -74,6 +77,7 @@ import { createImageStorage } from './storage/r2-image-storage.js';
     UpdateProfileAvatar,
     UpdateProfile,
     SearchProfiles,
+    GetUserInfo,
     { provide: LoginRepository, useExisting: PostgresRegistrationRepository },
     {
       provide: RegistrationRepository,

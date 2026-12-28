@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Test } from '@nestjs/testing';
 import { vi } from 'vitest';
 import { ProfileDiscoveryRepository } from '../src/application/repositories/profile-discovery-repository.js';
+import { ProfileRepository } from '../src/application/repositories/profile-repository.js';
 import { ImageStorage } from '../src/application/storage/image-storage.js';
 import { AppModule } from '../src/infra/app-module.js';
 import { JwtAccessTokens } from '../src/infra/cryptography/jwt-access-tokens.js';
@@ -72,6 +73,57 @@ it('searches public profiles by name and looks up a normalized exact username', 
       [],
     );
     expect(repository.searchByName).toHaveBeenCalledWith('ana', 1, 1);
+  } finally {
+    await app.close();
+  }
+});
+
+it('returns only public profile data for another user by ID', async () => {
+  const requesterId = 'b875d27c-1528-4ced-9287-b9aaa0e41a53';
+  const userId = '75520ee0-376d-4172-9750-b7eeaf29b5ff';
+  const publicProfile = {
+    userId,
+    username: 'ana_silva',
+    displayName: 'Ana Silva',
+    bio: null,
+    avatarUrl: null,
+  };
+  const findByUserId = vi.fn(async (id: string) =>
+    id === userId
+      ? { ...publicProfile, id: 'internal-profile-id', avatarKey: 'avatar.png' }
+      : null,
+  );
+  const avatarUrl = 'https://example.com/signed-avatar';
+  const signAvatar = vi.fn(async () => avatarUrl);
+  const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(ProfileRepository)
+    .useValue({ findByUserId })
+    .overrideProvider(ImageStorage)
+    .useValue({ url: signAvatar })
+    .overrideProvider(JwtAccessTokens)
+    .useValue({
+      verify: (token: string) => (token === 'valid' ? requesterId : null),
+    })
+    .compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.listen(0, '127.0.0.1');
+    const base = await app.getUrl();
+    const get = (id: string, authorized = true) =>
+      fetch(`${base}/user-info/${id}`, {
+        headers: authorized ? { authorization: 'Bearer valid' } : undefined,
+      });
+
+    expect((await get(userId, false)).status).toBe(401);
+    expect((await get('invalid')).status).toBe(400);
+    expect(findByUserId).not.toHaveBeenCalled();
+    expect((await get(requesterId)).status).toBe(404);
+
+    const response = await get(userId);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ...publicProfile, avatarUrl });
+    expect(findByUserId).toHaveBeenLastCalledWith(userId);
+    expect(signAvatar).toHaveBeenCalledWith('avatar.png');
   } finally {
     await app.close();
   }

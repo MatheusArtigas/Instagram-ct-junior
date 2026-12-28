@@ -296,6 +296,7 @@ export class PostgresSocialRepository
           'displayName',
           'bio',
           'avatarUrl',
+          'avatarKey',
           'createdAt',
           'updatedAt',
         )

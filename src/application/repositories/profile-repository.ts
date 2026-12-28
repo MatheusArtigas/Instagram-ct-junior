@@ -5,7 +5,9 @@ export type ProfileChanges = Partial<
 >;
 
 export abstract class ProfileRepository {
-  abstract findByUserId(userId: string): Promise<ProfileSnapshot | null>;
+  abstract findByUserId(
+    userId: string,
+  ): Promise<(ProfileSnapshot & { avatarKey?: string | null }) | null>;
   abstract usernameTakenByAnotherUser(
     username: string,
     userId: string,
